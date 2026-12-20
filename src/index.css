@@ -1,0 +1,174 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --color-paper: #f7f6f2;
+  --color-surface: #ffffff;
+  --color-ink: #18181b;
+  --color-muted: #524d47;
+  --color-subtle: #6e6860;
+  --color-line: #e4e0d6;
+  --color-accent: #b84d27;
+  --color-focus: #2563eb;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background:
+      radial-gradient(circle at 8% 0%, rgba(235, 229, 217, 0.55) 0%, transparent 42%),
+      radial-gradient(circle at 95% 12%, rgba(226, 232, 240, 0.4) 0%, transparent 38%),
+      var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  button,
+  [role="button"],
+  a,
+  select {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Match selection & native form accents to the editorial palette */
+  ::selection {
+    background-color: rgba(194, 89, 52, 0.16);
+    color: #18181b;
+  }
+
+  input[type="range"] {
+    accent-color: #18181b;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+/* Native <dialog> modal scroll containment & styling (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  max-width: min(96vw, 960px);
+  max-height: min(94dvh, 920px);
+  overflow: visible;
+}
+
+dialog::backdrop {
+  background-color: rgba(24, 24, 27, 0.52);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: dialogEnter 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+dialog[open]::backdrop {
+  animation: fadeIn 180ms ease-out;
+}
+
+.font-serif {
+  font-optical-sizing: auto;
+  font-variation-settings: "SOFT" 40;
+}
+
+.tabular-nums {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.cal-num {
+  font-family: var(--font-sans);
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+.animate-step-in {
+  animation: stepEnter 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.drag-handle {
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+/* Custom hairline scrollbars for compact thumbnail strips */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(87, 83, 78, 0.25) transparent;
+}
+
+@keyframes stepEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dialogEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-step-in,
+  dialog[open],
+  dialog[open]::backdrop {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

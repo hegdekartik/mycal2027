@@ -1,0 +1,604 @@
+import { jsPDF } from 'jspdf';
+import JSZip from 'jszip';
+import type { CalendarSettings, MonthData, PhotoItem } from '../types';
+import {
+  getCollageContainerRect,
+  getMonthGrid,
+  MONTH_SHORT,
+  PAGE_FORMATS,
+  PAPER_THEMES,
+  YEAR,
+} from './calendar2027';
+import { computePixelSlots, resolveLayout } from './collageLayouts';
+import { drawCroppedImageToCanvas, roundedRectPath } from './cropMath';
+import { loadImageFromBlob } from './smartCrop';
+
+async function ensureFontsLoaded(): Promise<void> {
+  if ('fonts' in document) {
+    try {
+      await Promise.all([
+        document.fonts.load('700 64px "Fraunces"'),
+        document.fonts.load('600 48px "Fraunces"'),
+        document.fonts.load('400 48px "Fraunces"'),
+        document.fonts.load('italic 400 32px "Fraunces"'),
+        document.fonts.load('400 32px "DM Sans"'),
+        document.fonts.load('500 32px "DM Sans"'),
+        document.fonts.load('600 32px "DM Sans"'),
+      ]);
+      await document.fonts.ready;
+    } catch {
+      // Fallback fonts will still render cleanly
+    }
+  }
+}
+
+export async function renderMonthCanvas(
+  month: MonthData,
+  photos: PhotoItem[],
+  settings: CalendarSettings
+): Promise<HTMLCanvasElement> {
+  await ensureFontsLoaded();
+
+  const format = PAGE_FORMATS[settings.format];
+  const theme = PAPER_THEMES[settings.theme];
+  const grid = getMonthGrid(month.monthIndex, settings.weekStart);
+
+  const isLandscape = format.id === 'landscape';
+  const isMobile = format.id === 'mobile';
+
+  const canvas = document.createElement('canvas');
+  canvas.width = format.width;
+  canvas.height = format.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not initialize canvas context.');
+
+  // Background paper
+  ctx.fillStyle = theme.pageBg;
+  ctx.fillRect(0, 0, format.width, format.height);
+
+  const collage = getCollageContainerRect(format);
+  const gapPx = settings.showGapBorders
+    ? Math.round(Math.min(format.width, format.height) * 0.009)
+    : 0;
+  const tileRadius = settings.showGapBorders
+    ? Math.round(format.width * (isMobile ? 0.014 : 0.008))
+    : 0;
+
+  // Collage section
+  const layout = resolveLayout(photos.length, month.layoutId, collage.aspect);
+  if (photos.length === 0 || !layout) {
+    ctx.save();
+    roundedRectPath(
+      ctx,
+      collage.x,
+      collage.y,
+      collage.w,
+      collage.h,
+      Math.round(format.width * (isMobile ? 0.018 : 0.01))
+    );
+    ctx.fillStyle = theme.emptySlotBg;
+    ctx.fill();
+    ctx.strokeStyle = theme.rule;
+    ctx.lineWidth = Math.max(2, Math.round(format.width * 0.0014));
+    ctx.stroke();
+
+    // Minimalist month number watermark inside empty frame
+    ctx.fillStyle = theme.subtle;
+    ctx.globalAlpha = 0.65;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const bigNumSize = Math.round(format.width * (isMobile ? 0.22 : isLandscape ? 0.12 : 0.16));
+    ctx.font = `400 ${bigNumSize}px "Fraunces", Georgia, serif`;
+    ctx.fillText(
+      String(month.monthIndex + 1).padStart(2, '0'),
+      collage.x + collage.w / 2,
+      collage.y + collage.h * 0.46
+    );
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = theme.muted;
+    const subSize = Math.round(format.width * (isMobile ? 0.028 : isLandscape ? 0.018 : 0.023));
+    ctx.font = `500 ${subSize}px "DM Sans", system-ui, sans-serif`;
+    ctx.fillText(
+      `${grid.name.toUpperCase()}  ${YEAR}`,
+      collage.x + collage.w / 2,
+      collage.y + collage.h * 0.6
+    );
+    ctx.restore();
+  } else {
+    const slots = computePixelSlots(layout.rects, collage.w, collage.h, gapPx);
+    const loadedImgs = await Promise.all(photos.map((p) => loadImageFromBlob(p.blob)));
+
+    slots.forEach((slot, idx) => {
+      const photo = photos[idx];
+      const img = loadedImgs[idx];
+      if (!photo || !img) return;
+      drawCroppedImageToCanvas(
+        ctx,
+        img,
+        photo.width,
+        photo.height,
+        photo.crop,
+        collage.x + slot.x,
+        collage.y + slot.y,
+        slot.w,
+        slot.h,
+        tileRadius
+      );
+    });
+  }
+
+  // Calendar area below collage
+  const margin = collage.x;
+  const bottomMargin = Math.round(
+    margin * (isMobile ? 1.85 : isLandscape ? 1.45 : 1.6)
+  );
+  const calTop =
+    collage.y + collage.h + Math.round(format.width * (isMobile ? 0.048 : isLandscape ? 0.022 : 0.032));
+  const calBottom = format.height - bottomMargin;
+  const calW = collage.w;
+
+  // Month title row
+  const titleFontSize = Math.round(
+    format.width * (isMobile ? 0.084 : isLandscape ? 0.044 : 0.066)
+  );
+  ctx.fillStyle = theme.ink;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = `700 ${titleFontSize}px "Fraunces", Georgia, serif`;
+  const titleBaselineY = calTop + Math.round(titleFontSize * 0.85);
+  ctx.fillText(grid.name, margin, titleBaselineY);
+
+  // Year label right-aligned
+  const yearSize = Math.round(
+    format.width * (isMobile ? 0.033 : isLandscape ? 0.018 : 0.027)
+  );
+  ctx.textAlign = 'right';
+  ctx.fillStyle = theme.accent;
+  ctx.font = `500 ${yearSize}px "DM Sans", system-ui, sans-serif`;
+  ctx.fillText(String(YEAR), margin + calW, titleBaselineY - Math.round(titleFontSize * 0.06));
+
+  // Optional caption
+  let headerBottomY = titleBaselineY;
+  if (month.caption.trim()) {
+    const capSize = Math.round(
+      format.width * (isMobile ? 0.028 : isLandscape ? 0.0155 : 0.022)
+    );
+    ctx.font = `italic 400 ${capSize}px "Fraunces", Georgia, serif`;
+    ctx.fillStyle = theme.muted;
+    ctx.textAlign = 'left';
+    if (isLandscape) {
+      const titleMetrics = ctx.measureText(grid.name);
+      const maxCapW = calW - titleMetrics.width - yearSize * 4.5;
+      if (maxCapW > 180) {
+        ctx.fillText(
+          truncateText(ctx, month.caption.trim(), maxCapW),
+          margin + titleMetrics.width + Math.round(titleFontSize * 0.4),
+          titleBaselineY - Math.round(titleFontSize * 0.06)
+        );
+      }
+    } else {
+      const capY = titleBaselineY + Math.round(capSize * 1.45);
+      ctx.fillText(truncateText(ctx, month.caption.trim(), calW), margin, capY);
+      headerBottomY = capY;
+    }
+  }
+
+  // Hairline rule + accent bar
+  const ruleY =
+    headerBottomY + Math.round(format.width * (isMobile ? 0.026 : isLandscape ? 0.012 : 0.018));
+  ctx.strokeStyle = theme.rule;
+  ctx.lineWidth = Math.max(2, Math.round(format.width * 0.001));
+  ctx.beginPath();
+  ctx.moveTo(margin, ruleY);
+  ctx.lineTo(margin + calW, ruleY);
+  ctx.stroke();
+
+  ctx.strokeStyle = theme.accent;
+  ctx.lineWidth = Math.max(3, Math.round(format.width * 0.0022));
+  ctx.beginPath();
+  ctx.moveTo(margin, ruleY);
+  ctx.lineTo(margin + Math.round(calW * (isMobile ? 0.12 : 0.08)), ruleY);
+  ctx.stroke();
+
+  // Grid geometry
+  const weekdayAreaTop =
+    ruleY + Math.round(format.width * (isMobile ? 0.044 : isLandscape ? 0.022 : 0.03));
+  const weekdayFontSize = Math.round(
+    format.width * (isMobile ? 0.023 : isLandscape ? 0.012 : 0.019)
+  );
+  const weekColW = settings.showWeekNumbers ? Math.round(calW * 0.062) : 0;
+  const gridLeft = margin + weekColW;
+  const gridW = calW - weekColW;
+  const colW = gridW / 7;
+
+  // Weekday headers (centered for effortless mobile readability)
+  ctx.font = `500 ${weekdayFontSize}px "DM Sans", system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  grid.weekdays.forEach((wd, col) => {
+    const weekdayNum = (col + settings.weekStart) % 7;
+    const isWeekend = weekdayNum === 0 || weekdayNum === 6;
+    ctx.fillStyle = isWeekend ? theme.accent : theme.muted;
+    const label = isMobile ? wd.slice(0, 1).toUpperCase() : wd.toUpperCase();
+    ctx.fillText(label, gridLeft + col * colW + colW / 2, weekdayAreaTop);
+  });
+
+  // Dates grid
+  const rowsTop =
+    weekdayAreaTop + Math.round(format.width * (isMobile ? 0.032 : isLandscape ? 0.014 : 0.022));
+  const rowsH = calBottom - rowsTop;
+  const rowCount = grid.weeks.length;
+  const rowH = rowsH / rowCount;
+  const dayFontSize = Math.round(
+    format.width *
+      (isMobile
+        ? rowCount === 6
+          ? 0.039
+          : 0.042
+        : isLandscape
+        ? 0.0185
+        : rowCount === 6
+        ? 0.029
+        : 0.032)
+  );
+
+  const specialMap = new Map<number, string>();
+  for (const sd of month.specialDates) {
+    specialMap.set(sd.day, sd.label);
+  }
+
+  grid.weeks.forEach((week, rowIdx) => {
+    const rowY = rowsTop + rowIdx * rowH;
+
+    // Crisp, clearly visible light horizontal row divider
+    ctx.save();
+    ctx.strokeStyle = theme.ink;
+    ctx.globalAlpha = rowIdx === 0 ? 0.2 : 0.13;
+    ctx.lineWidth = Math.max(1.5, Math.round(format.width * 0.00085));
+    ctx.beginPath();
+    ctx.moveTo(margin, rowY);
+    ctx.lineTo(margin + calW, rowY);
+    ctx.stroke();
+    if (rowIdx === grid.weeks.length - 1) {
+      ctx.globalAlpha = 0.13;
+      ctx.beginPath();
+      ctx.moveTo(margin, rowY + rowH);
+      ctx.lineTo(margin + calW, rowY + rowH);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Optional ISO week number
+    if (settings.showWeekNumbers && grid.weekNumbers[rowIdx]) {
+      ctx.font = `500 ${Math.round(dayFontSize * 0.45)}px "DM Sans", system-ui, sans-serif`;
+      ctx.fillStyle = theme.subtle;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        `W${String(grid.weekNumbers[rowIdx]).padStart(2, '0')}`,
+        margin,
+        rowY + rowH * 0.5
+      );
+    }
+
+    week.forEach((cell, colIdx) => {
+      if (cell.day === null) return;
+      const cellCenterX = gridLeft + colIdx * colW + colW / 2;
+      const specialLabel = specialMap.get(cell.day);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (specialLabel) {
+        const badgeR = Math.round(dayFontSize * 0.78);
+        const hasNoteRoom = rowH >= badgeR * 2.65;
+        const badgeY = hasNoteRoom ? rowY + rowH * 0.4 : rowY + rowH * 0.5;
+
+        ctx.fillStyle = theme.accent;
+        ctx.beginPath();
+        ctx.arc(cellCenterX, badgeY, badgeR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = theme.pageBg;
+        ctx.font = `600 ${dayFontSize}px "DM Sans", system-ui, sans-serif`;
+        ctx.fillText(String(cell.day), cellCenterX, badgeY + Math.round(dayFontSize * 0.03));
+
+        if (hasNoteRoom) {
+          const noteSize = Math.round(
+            format.width * (isMobile ? 0.015 : isLandscape ? 0.0092 : 0.013)
+          );
+          ctx.font = `500 ${noteSize}px "DM Sans", system-ui, sans-serif`;
+          ctx.fillStyle = theme.accent;
+          ctx.fillText(
+            truncateText(ctx, specialLabel, colW * 0.92),
+            cellCenterX,
+            badgeY + badgeR + Math.round(noteSize * 0.9)
+          );
+        }
+      } else {
+        ctx.fillStyle = cell.isWeekend ? theme.weekend : theme.ink;
+        ctx.font = `400 ${dayFontSize}px "DM Sans", system-ui, sans-serif`;
+        ctx.fillText(String(cell.day), cellCenterX, rowY + rowH * 0.5);
+      }
+    });
+  });
+
+  return canvas;
+}
+
+export async function renderCoverCanvas(
+  photosByMonth: PhotoItem[][],
+  settings: CalendarSettings
+): Promise<HTMLCanvasElement> {
+  await ensureFontsLoaded();
+
+  const format = PAGE_FORMATS[settings.format];
+  const theme = PAPER_THEMES[settings.theme];
+  const isLandscape = format.width > format.height;
+  const isMobile = format.id === 'mobile';
+
+  const canvas = document.createElement('canvas');
+  canvas.width = format.width;
+  canvas.height = format.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Could not initialize canvas context.');
+
+  ctx.fillStyle = theme.pageBg;
+  ctx.fillRect(0, 0, format.width, format.height);
+
+  const margin = Math.round(format.width * 0.065);
+  const innerW = format.width - margin * 2;
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+
+  const yearFontSize = Math.round(
+    format.width * (isMobile ? 0.22 : isLandscape ? 0.105 : 0.14)
+  );
+  const kickerSize = Math.round(format.width * (isMobile ? 0.022 : 0.015));
+  const titleSize = Math.round(format.width * (isMobile ? 0.04 : 0.025));
+  const subtitleSize = Math.round(format.width * (isMobile ? 0.029 : 0.018));
+
+  const topPad = Math.round(format.width * (isMobile ? 0.06 : 0.02));
+  const kickerY = margin + topPad + kickerSize;
+
+  ctx.fillStyle = theme.accent;
+  ctx.font = `600 ${kickerSize}px "DM Sans", system-ui, sans-serif`;
+  ctx.fillText('ANNUAL PHOTO CALENDAR', format.width / 2, kickerY);
+
+  const yearY = kickerY + Math.round(yearFontSize * 0.96);
+  ctx.fillStyle = theme.ink;
+  ctx.font = `700 ${yearFontSize}px "Fraunces", Georgia, serif`;
+  ctx.fillText(String(YEAR), format.width / 2, yearY);
+
+  const titleY = yearY + Math.round(titleSize * 1.45);
+  ctx.font = `600 ${titleSize}px "DM Sans", system-ui, sans-serif`;
+  ctx.fillStyle = theme.ink;
+  ctx.fillText(settings.title.trim() || `Our ${YEAR}`, format.width / 2, titleY);
+
+  let headerBottomY = titleY;
+  if (settings.subtitle.trim()) {
+    const subY = titleY + Math.round(subtitleSize * 1.5);
+    ctx.font = `italic 400 ${subtitleSize}px "Fraunces", Georgia, serif`;
+    ctx.fillStyle = theme.muted;
+    ctx.fillText(settings.subtitle.trim(), format.width / 2, subY);
+    headerBottomY = subY;
+  }
+
+  // Contact sheet of 12 months below title
+  const gridTop = headerBottomY + Math.round(format.width * (isMobile ? 0.065 : 0.036));
+  const gridBottom = format.height - margin;
+  const gridH = Math.max(200, gridBottom - gridTop);
+  const cols = isLandscape ? 6 : isMobile ? 3 : 4;
+  const rows = isLandscape ? 2 : isMobile ? 4 : 3;
+  const gap = Math.round(format.width * (isMobile ? 0.022 : 0.015));
+  const tileW = (innerW - gap * (cols - 1)) / cols;
+  const tileH = (gridH - gap * (rows - 1)) / rows;
+  const tileRadius = Math.round(format.width * (isMobile ? 0.016 : 0.008));
+
+  const firstPhotos = photosByMonth.map((list) => list[0] ?? null);
+  const loadedImgs = await Promise.all(
+    firstPhotos.map((p) => (p ? loadImageFromBlob(p.blob) : Promise.resolve(null)))
+  );
+
+  for (let m = 0; m < 12; m++) {
+    const col = m % cols;
+    const row = Math.floor(m / cols);
+    const x = margin + col * (tileW + gap);
+    const y = gridTop + row * (tileH + gap);
+    const photo = firstPhotos[m];
+    const img = loadedImgs[m];
+
+    if (photo && img) {
+      drawCroppedImageToCanvas(
+        ctx,
+        img,
+        photo.width,
+        photo.height,
+        photo.crop,
+        x,
+        y,
+        tileW,
+        tileH,
+        tileRadius
+      );
+    } else {
+      ctx.save();
+      roundedRectPath(ctx, x, y, tileW, tileH, tileRadius);
+      ctx.fillStyle = theme.emptySlotBg;
+      ctx.fill();
+      ctx.strokeStyle = theme.rule;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = theme.subtle;
+      ctx.globalAlpha = 0.65;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `400 ${Math.round(format.width * (isMobile ? 0.065 : 0.034))}px "Fraunces", Georgia, serif`;
+      ctx.fillText(String(m + 1).padStart(2, '0'), x + tileW / 2, y + tileH / 2);
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    // Small month label overlay on bottom-left
+    const labelH = Math.round(Math.min(tileW, tileH) * 0.22);
+    ctx.save();
+    roundedRectPath(ctx, x, y, tileW, tileH, tileRadius);
+    ctx.clip();
+    const grad = ctx.createLinearGradient(0, y + tileH - labelH * 1.9, 0, y + tileH);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, photo ? 'rgba(0,0,0,0.62)' : 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y + tileH - labelH * 1.9, tileW, labelH * 1.9);
+    ctx.restore();
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillStyle = photo ? '#FFFFFF' : theme.muted;
+    ctx.font = `600 ${Math.round(format.width * (isMobile ? 0.021 : 0.013))}px "DM Sans", system-ui, sans-serif`;
+    ctx.fillText(
+      MONTH_SHORT[m].toUpperCase(),
+      x + Math.round(tileW * 0.08),
+      y + tileH - Math.round(tileH * 0.06)
+    );
+  }
+
+  return canvas;
+}
+
+function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let clipped = text;
+  while (clipped.length > 1 && ctx.measureText(`${clipped}…`).width > maxWidth) {
+    clipped = clipped.slice(0, -1);
+  }
+  return `${clipped.trimEnd()}…`;
+}
+
+function canvasToBlob(canvas: HTMLCanvasElement, mime: string, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (b) => {
+        if (b) resolve(b);
+        else reject(new Error('Failed to render image.'));
+      },
+      mime,
+      quality
+    );
+  });
+}
+
+function triggerDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function slugify(str: string): string {
+  return (
+    str
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '') || 'mycal-2027'
+  );
+}
+
+export async function downloadSingleMonthPng(
+  month: MonthData,
+  photos: PhotoItem[],
+  settings: CalendarSettings
+): Promise<void> {
+  const canvas = await renderMonthCanvas(month, photos, settings);
+  const blob = await canvasToBlob(canvas, 'image/png', 1);
+  const num = String(month.monthIndex + 1).padStart(2, '0');
+  const grid = getMonthGrid(month.monthIndex, settings.weekStart);
+  triggerDownload(blob, `${YEAR}-${num}-${grid.name.toLowerCase()}.png`);
+}
+
+export async function downloadAllMonthsZip(
+  months: MonthData[],
+  photosByMonth: PhotoItem[][],
+  settings: CalendarSettings,
+  onProgress?: (label: string, progress: number) => void
+): Promise<void> {
+  const zip = new JSZip();
+  const total = months.length + (settings.includeCover ? 1 : 0);
+  let done = 0;
+
+  if (settings.includeCover) {
+    onProgress?.('Rendering cover page…', 0);
+    const coverCanvas = await renderCoverCanvas(photosByMonth, settings);
+    const coverBlob = await canvasToBlob(coverCanvas, 'image/png', 1);
+    zip.file(`00-${YEAR}-cover.png`, coverBlob);
+    done++;
+    onProgress?.('Cover page ready', done / total);
+  }
+
+  for (let i = 0; i < months.length; i++) {
+    const grid = getMonthGrid(i, settings.weekStart);
+    onProgress?.(`Rendering ${grid.name} ${YEAR} (${i + 1}/12)…`, done / total);
+    const canvas = await renderMonthCanvas(months[i], photosByMonth[i], settings);
+    const blob = await canvasToBlob(canvas, 'image/png', 1);
+    const num = String(i + 1).padStart(2, '0');
+    zip.file(`${num}-${YEAR}-${grid.name.toLowerCase()}.png`, blob);
+    done++;
+    onProgress?.(`Rendered ${grid.name} ${YEAR}`, done / total);
+  }
+
+  onProgress?.('Packaging ZIP archive…', 0.96);
+  const zipBlob = await zip.generateAsync({ type: 'blob' });
+  triggerDownload(zipBlob, `${slugify(settings.title)}-images.zip`);
+  onProgress?.('Download complete', 1);
+}
+
+export async function downloadCalendarPdf(
+  months: MonthData[],
+  photosByMonth: PhotoItem[][],
+  settings: CalendarSettings,
+  onProgress?: (label: string, progress: number) => void
+): Promise<void> {
+  const format = PAGE_FORMATS[settings.format];
+  const orientation = format.pdfWidthMm >= format.pdfHeightMm ? 'landscape' : 'portrait';
+
+  const pdf = new jsPDF({
+    orientation,
+    unit: 'mm',
+    format: [format.pdfWidthMm, format.pdfHeightMm],
+    compress: true,
+  });
+
+  const total = months.length + (settings.includeCover ? 1 : 0);
+  let pageCount = 0;
+
+  if (settings.includeCover) {
+    onProgress?.('Rendering cover page…', 0);
+    const coverCanvas = await renderCoverCanvas(photosByMonth, settings);
+    const dataUrl = coverCanvas.toDataURL('image/jpeg', 0.92);
+    pdf.addImage(dataUrl, 'JPEG', 0, 0, format.pdfWidthMm, format.pdfHeightMm, undefined, 'FAST');
+    pageCount++;
+    onProgress?.('Cover page added', pageCount / total);
+  }
+
+  for (let i = 0; i < months.length; i++) {
+    const grid = getMonthGrid(i, settings.weekStart);
+    onProgress?.(`Rendering ${grid.name} ${YEAR} (${i + 1}/12)…`, pageCount / total);
+    const canvas = await renderMonthCanvas(months[i], photosByMonth[i], settings);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    if (pageCount > 0) {
+      pdf.addPage([format.pdfWidthMm, format.pdfHeightMm], orientation);
+    }
+    pdf.addImage(dataUrl, 'JPEG', 0, 0, format.pdfWidthMm, format.pdfHeightMm, undefined, 'FAST');
+    pageCount++;
+    onProgress?.(`Added ${grid.name} ${YEAR}`, pageCount / total);
+  }
+
+  onProgress?.('Saving PDF file…', 0.98);
+  pdf.save(`${slugify(settings.title)}.pdf`);
+  onProgress?.('Download complete', 1);
+}
