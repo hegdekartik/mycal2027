@@ -1,14 +1,16 @@
 import React from 'react';
+import { Crop } from 'lucide-react';
 import type { CalendarSettings, MonthData, PhotoItem } from '../types';
 import {
   getCollageContainerRect,
   getMonthGrid,
+  MONTH_NAMES,
   MONTH_SHORT,
   PAGE_FORMATS,
   PAPER_THEMES,
   YEAR,
 } from '../lib/calendar2027';
-import { resolveLayout } from '../lib/collageLayouts';
+import { getSlotAspect, resolveLayout } from '../lib/collageLayouts';
 import { CollageImage } from './CollageImage';
 
 interface CalendarPagePreviewProps {
@@ -16,13 +18,15 @@ interface CalendarPagePreviewProps {
   photos: PhotoItem[];
   settings: CalendarSettings;
   className?: string;
+  onPhotoClick?: (photo: PhotoItem, slotAspect: number, slotLabel: string) => void;
 }
 
-export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = ({
+export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.memo(({
   month,
   photos,
   settings,
   className = '',
+  onPhotoClick,
 }) => {
   const format = PAGE_FORMATS[settings.format];
   const theme = PAPER_THEMES[settings.theme];
@@ -125,20 +129,46 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = ({
               const rightInset = rect.x + rect.w < 1 - eps ? half : 0;
               const topInset = rect.y > eps ? half : 0;
               const bottomInset = rect.y + rect.h < 1 - eps ? half : 0;
+              const tileStyle: React.CSSProperties = {
+                position: 'absolute',
+                left: `calc(${rect.x * 100}% + ${leftInset}px)`,
+                top: `calc(${rect.y * 100}% + ${topInset}px)`,
+                width: `calc(${rect.w * 100}% - ${leftInset + rightInset}px)`,
+                height: `calc(${rect.h * 100}% - ${topInset + bottomInset}px)`,
+                borderRadius: settings.showGapBorders ? '1cqw' : '0px',
+                overflow: 'hidden',
+              };
+
+              if (onPhotoClick) {
+                const slotAspect = getSlotAspect(rect, collageRect.aspect);
+                return (
+                  <button
+                    key={photo.id}
+                    type="button"
+                    style={tileStyle}
+                    onClick={() =>
+                      onPhotoClick(
+                        photo,
+                        slotAspect,
+                        `${MONTH_NAMES[month.monthIndex]} · Photo ${idx + 1}`
+                      )
+                    }
+                    aria-label={`Adjust crop for ${MONTH_NAMES[month.monthIndex]} photo ${idx + 1}`}
+                    className="group/prevtile focus-visible:z-10"
+                  >
+                    <CollageImage photo={photo} />
+                    <span className="absolute inset-0 bg-black/0 group-hover/prevtile:bg-black/30 transition-colors flex items-center justify-center pointer-events-none">
+                      <span className="opacity-0 group-hover/prevtile:opacity-100 transition-opacity px-2.5 py-1 rounded-full bg-black/70 text-white text-[10px] font-medium inline-flex items-center gap-1 backdrop-blur-xs">
+                        <Crop className="w-2.5 h-2.5" />
+                        Crop
+                      </span>
+                    </span>
+                  </button>
+                );
+              }
 
               return (
-                <div
-                  key={photo.id}
-                  style={{
-                    position: 'absolute',
-                    left: `calc(${rect.x * 100}% + ${leftInset}px)`,
-                    top: `calc(${rect.y * 100}% + ${topInset}px)`,
-                    width: `calc(${rect.w * 100}% - ${leftInset + rightInset}px)`,
-                    height: `calc(${rect.h * 100}% - ${topInset + bottomInset}px)`,
-                    borderRadius: settings.showGapBorders ? '1cqw' : '0px',
-                    overflow: 'hidden',
-                  }}
-                >
+                <div key={photo.id} style={tileStyle}>
                   <CollageImage photo={photo} />
                 </div>
               );
@@ -211,7 +241,7 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = ({
             />
           </div>
 
-          {/* Weekday headers (centered for effortless phone scanning) */}
+          {/* Weekday headers */}
           <div
             className="grid shrink-0 items-center"
             style={{
@@ -338,7 +368,9 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = ({
       </div>
     </div>
   );
-};
+});
+
+CalendarPagePreview.displayName = 'CalendarPagePreview';
 
 interface CoverPagePreviewProps {
   photosByMonth: PhotoItem[][];
@@ -346,7 +378,7 @@ interface CoverPagePreviewProps {
   className?: string;
 }
 
-export const CoverPagePreview: React.FC<CoverPagePreviewProps> = ({
+export const CoverPagePreview: React.FC<CoverPagePreviewProps> = React.memo(({
   photosByMonth,
   settings,
   className = '',
@@ -370,7 +402,7 @@ export const CoverPagePreview: React.FC<CoverPagePreviewProps> = ({
     >
       <div className="absolute inset-[6.5%] flex flex-col">
         <div
-          className="text-center shrink-0"
+          className="text-center shrink-0 min-w-0"
           style={{
             paddingTop: isMobile ? '6cqw' : '2cqw',
             paddingBottom: isMobile ? '6.5cqw' : '3.5cqw',
@@ -395,7 +427,7 @@ export const CoverPagePreview: React.FC<CoverPagePreviewProps> = ({
             {YEAR}
           </p>
           <p
-            className="font-semibold tracking-[-0.01em] mt-[1.6cqw]"
+            className="font-semibold tracking-[-0.01em] mt-[1.6cqw] truncate"
             style={{
               fontSize: isMobile ? '4cqw' : '2.5cqw',
               color: theme.ink,
@@ -405,7 +437,7 @@ export const CoverPagePreview: React.FC<CoverPagePreviewProps> = ({
           </p>
           {settings.subtitle.trim() && (
             <p
-              className="font-serif italic mt-[0.8cqw]"
+              className="font-serif italic mt-[0.8cqw] truncate"
               style={{
                 fontSize: isMobile ? '2.9cqw' : '1.8cqw',
                 color: theme.muted,
@@ -477,4 +509,6 @@ export const CoverPagePreview: React.FC<CoverPagePreviewProps> = ({
       </div>
     </div>
   );
-};
+});
+
+CoverPagePreview.displayName = 'CoverPagePreview';

@@ -4,6 +4,7 @@ import {
   Download,
   FileText,
   FolderArchive,
+  Maximize2,
   Pencil,
 } from 'lucide-react';
 import type {
@@ -15,6 +16,7 @@ import type {
 } from '../types';
 import {
   MONTH_NAMES,
+  MONTH_SHORT,
   PAGE_FORMATS,
   PAPER_THEMES,
   YEAR,
@@ -27,11 +29,71 @@ interface ExportViewProps {
   settings: CalendarSettings;
   onUpdateSettings: (patch: Partial<CalendarSettings>) => void;
   onOpenMonthEditor: (monthIndex: number) => void;
+  onInspectPage: (pageIndex: number) => void;
   onDownloadPdf: () => Promise<void>;
   onDownloadZip: () => Promise<void>;
   onDownloadMonthPng: (monthIndex: number) => Promise<void>;
   onBackToCurate: () => void;
   exportStatus: { label: string; progress: number } | null;
+}
+
+function FormatMiniShape({ formatId, active }: { formatId: PageFormatId; active: boolean }) {
+  const sizeClass =
+    formatId === 'mobile'
+      ? 'w-3 h-5'
+      : formatId === 'digital'
+      ? 'w-4 h-5'
+      : formatId === 'portrait'
+      ? 'w-3.5 h-5'
+      : 'w-5 h-3.5';
+
+  return (
+    <span className="w-6 h-5 flex items-center justify-center shrink-0" aria-hidden="true">
+      <span
+        className={`${sizeClass} rounded-[2px] border-[1.5px] transition-colors ${
+          active ? 'border-white bg-white/20' : 'border-stone-400 bg-stone-100'
+        }`}
+      />
+    </span>
+  );
+}
+
+function ToggleChip({
+  checked,
+  label,
+  onChange,
+}: {
+  checked: boolean;
+  label: string;
+  onChange: (next: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={`min-h-8 px-2.5 rounded-full border text-xs font-medium inline-flex items-center gap-2 transition-all ${
+        checked
+          ? 'border-[#18181b] bg-[#18181b] text-white'
+          : 'border-[#e4e0d6] bg-[#faf9f6] text-[#524d47] hover:border-stone-300 hover:text-[#18181b]'
+      }`}
+    >
+      <span
+        aria-hidden="true"
+        className={`relative w-6 h-3.5 rounded-full transition-colors ${
+          checked ? 'bg-white/30' : 'bg-stone-300'
+        }`}
+      >
+        <span
+          className={`absolute top-0.5 left-0.5 w-2.5 h-2.5 rounded-full bg-white shadow-2xs transition-transform ${
+            checked ? 'translate-x-2.5' : 'translate-x-0'
+          }`}
+        />
+      </span>
+      <span>{label}</span>
+    </button>
+  );
 }
 
 export const ExportView: React.FC<ExportViewProps> = ({
@@ -40,6 +102,7 @@ export const ExportView: React.FC<ExportViewProps> = ({
   settings,
   onUpdateSettings,
   onOpenMonthEditor,
+  onInspectPage,
   onDownloadPdf,
   onDownloadZip,
   onDownloadMonthPng,
@@ -49,6 +112,9 @@ export const ExportView: React.FC<ExportViewProps> = ({
   const [savingMonth, setSavingMonth] = useState<number | null>(null);
   const busy = Boolean(exportStatus);
   const totalPhotos = photosByMonth.reduce((sum, arr) => sum + arr.length, 0);
+  const emptyMonths = months
+    .filter((m) => photosByMonth[m.monthIndex].length === 0)
+    .map((m) => m.monthIndex);
 
   const handleSaveOne = async (monthIndex: number) => {
     setSavingMonth(monthIndex);
@@ -64,15 +130,17 @@ export const ExportView: React.FC<ExportViewProps> = ({
       ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
       : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4';
 
+  const pageCount = 12 + (settings.includeCover ? 1 : 0);
+
   return (
-    <div className="animate-step-in space-y-8 pb-20">
+    <div className="animate-step-in space-y-6 sm:space-y-8 pb-20">
       {/* Top heading & download bar */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pt-2 sm:pt-4">
         <div>
           <button
             type="button"
             onClick={onBackToCurate}
-            className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#4a4641] hover:text-[#18181b] transition-colors"
+            className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#524d47] hover:text-[#18181b] transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back to Curate
@@ -80,10 +148,10 @@ export const ExportView: React.FC<ExportViewProps> = ({
           <h1 className="font-serif font-bold text-3xl sm:text-4xl text-[#18181b] tracking-[-0.025em] leading-tight">
             Preview &amp; Save {YEAR}
           </h1>
-          <p className="mt-1 text-sm text-[#4a4641]">
+          <p className="mt-1 text-sm text-[#524d47]">
             {totalPhotos === 0
-              ? 'No photos added yet — minimalist blank calendar pages are ready to print.'
-              : `${totalPhotos} ${totalPhotos === 1 ? 'photo' : 'photos'} arranged across your ${YEAR} keepsake calendar.`}
+              ? 'No photos added yet — minimalist typographic calendar pages are ready to print.'
+              : `${totalPhotos} ${totalPhotos === 1 ? 'photo' : 'photos'} across ${pageCount} ${pageCount === 1 ? 'page' : 'pages'} · Click any page to inspect full size.`}
           </p>
         </div>
 
@@ -95,7 +163,7 @@ export const ExportView: React.FC<ExportViewProps> = ({
             className="min-h-11 px-4 rounded-xl border border-[#d6d1c7] bg-white text-sm font-semibold text-[#18181b] hover:bg-stone-50 transition-colors inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
           >
             <FolderArchive className="w-4 h-4 shrink-0" />
-            Save All PNGs (ZIP)
+            Save PNGs (ZIP)
           </button>
           <button
             type="button"
@@ -114,7 +182,7 @@ export const ExportView: React.FC<ExportViewProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="rounded-2xl bg-white border border-[#e5e2da] p-4 shadow-sm space-y-2"
+          className="rounded-2xl bg-white border border-[#e4e0d6] p-4 shadow-sm space-y-2"
         >
           <div className="flex items-center justify-between text-xs font-medium text-[#18181b]">
             <span>{exportStatus.label}</span>
@@ -132,7 +200,7 @@ export const ExportView: React.FC<ExportViewProps> = ({
       {/* Minimal print & layout controls */}
       <section
         aria-label="Calendar styling options"
-        className="rounded-3xl bg-white border border-[#e5e2da] p-5 sm:p-6 shadow-2xs grid grid-cols-1 lg:grid-cols-12 gap-6"
+        className="rounded-3xl bg-white border border-[#e4e0d6] p-5 sm:p-6 shadow-2xs grid grid-cols-1 lg:grid-cols-12 gap-6"
       >
         {/* Paper Theme */}
         <div className="lg:col-span-4 space-y-2.5">
@@ -147,22 +215,23 @@ export const ExportView: React.FC<ExportViewProps> = ({
                 <button
                   key={themeId}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => onUpdateSettings({ theme: themeId })}
-                  className={`flex items-center gap-2 p-2 sm:p-2.5 rounded-xl border text-left transition-all ${
+                  className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all ${
                     active
                       ? 'border-[#18181b] bg-stone-50 ring-1 ring-[#18181b]'
-                      : 'border-[#e5e2da] bg-white hover:border-stone-300'
+                      : 'border-[#e4e0d6] bg-white hover:border-stone-300'
                   }`}
                 >
                   <span
-                    className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg border border-black/10 overflow-hidden shrink-0 flex flex-col"
+                    className="w-7 h-7 rounded-lg border border-black/12 overflow-hidden shrink-0 flex flex-col shadow-2xs"
                     aria-hidden="true"
                   >
                     <span className="flex-1" style={{ backgroundColor: t.swatchTop }} />
                     <span className="h-2" style={{ backgroundColor: t.swatchBottom }} />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[11.5px] sm:text-xs font-semibold text-[#18181b] whitespace-nowrap">
+                    <span className="block text-xs font-semibold text-[#18181b] truncate">
                       {t.name}
                     </span>
                   </span>
@@ -185,20 +254,30 @@ export const ExportView: React.FC<ExportViewProps> = ({
                 <button
                   key={formatId}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => onUpdateSettings({ format: formatId })}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border text-left transition-all ${
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all ${
                     active
                       ? 'border-[#18181b] bg-[#18181b] text-white'
-                      : 'border-[#e5e2da] bg-white text-[#18181b] hover:border-stone-300'
+                      : 'border-[#e4e0d6] bg-white text-[#18181b] hover:border-stone-300'
                   }`}
                 >
-                  <span className="text-xs font-semibold">{f.name}</span>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <FormatMiniShape formatId={formatId} active={active} />
+                    <span className="text-xs font-semibold truncate">{f.name}</span>
+                  </span>
                   <span
-                    className={`text-[11px] ${
+                    className={`text-[11px] shrink-0 hidden sm:inline ${
                       active ? 'text-white/75' : 'text-[#666058]'
                     }`}
                   >
-                    {f.description}
+                    {f.id === 'mobile'
+                      ? '1440×2560'
+                      : f.id === 'digital'
+                      ? '1600×2000'
+                      : f.id === 'portrait'
+                      ? 'A4 Tall'
+                      : 'A4 Wide'}
                   </span>
                 </button>
               );
@@ -211,85 +290,124 @@ export const ExportView: React.FC<ExportViewProps> = ({
           <p className="text-xs font-semibold uppercase tracking-wider text-[#666058]">
             Cover &amp; Details
           </p>
-          <div className="grid grid-cols-1 gap-2">
-            <input
-              type="text"
-              value={settings.title}
-              maxLength={40}
-              aria-label="Cover title"
-              placeholder="Our 2027"
-              onChange={(e) => onUpdateSettings({ title: e.target.value })}
-              className="min-h-9 px-3 rounded-xl border border-[#e5e2da] bg-[#faf9f6] text-xs font-medium text-[#18181b] focus:bg-white focus:border-[#18181b]"
-            />
-            <input
-              type="text"
-              value={settings.subtitle}
-              maxLength={60}
-              aria-label="Cover subtitle"
-              placeholder="Twelve months of favorite moments"
-              onChange={(e) => onUpdateSettings({ subtitle: e.target.value })}
-              className="min-h-9 px-3 rounded-xl border border-[#e5e2da] bg-[#faf9f6] text-xs text-[#18181b] focus:bg-white focus:border-[#18181b]"
-            />
+          <div className="space-y-2">
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="cover-title-input" className="text-[11px] font-medium text-[#524d47]">
+                  Title
+                </label>
+                <span className="text-[10px] tabular-nums text-[#666058]">
+                  {settings.title.length}/40
+                </span>
+              </div>
+              <input
+                id="cover-title-input"
+                type="text"
+                value={settings.title}
+                maxLength={40}
+                placeholder="Our 2027"
+                onChange={(e) => onUpdateSettings({ title: e.target.value })}
+                className="w-full min-h-10 sm:min-h-9 px-3 rounded-xl border border-[#e4e0d6] bg-[#faf9f6] text-base sm:text-xs font-medium text-[#18181b] focus:bg-white focus:border-[#18181b] transition-colors"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="cover-subtitle-input" className="text-[11px] font-medium text-[#524d47]">
+                  Subtitle
+                </label>
+                <span className="text-[10px] tabular-nums text-[#666058]">
+                  {settings.subtitle.length}/60
+                </span>
+              </div>
+              <input
+                id="cover-subtitle-input"
+                type="text"
+                value={settings.subtitle}
+                maxLength={60}
+                placeholder="Twelve months of favorite moments"
+                onChange={(e) => onUpdateSettings({ subtitle: e.target.value })}
+                className="w-full min-h-10 sm:min-h-9 px-3 rounded-xl border border-[#e4e0d6] bg-[#faf9f6] text-base sm:text-xs text-[#18181b] focus:bg-white focus:border-[#18181b] transition-colors"
+              />
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-xs text-[#4a4641]">
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <span className="text-[#666058]">Start:</span>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <label className="inline-flex items-center gap-1.5 text-xs text-[#524d47] mr-1">
+              <span className="text-[#666058]">Week:</span>
               <select
                 value={settings.weekStart}
                 onChange={(e) =>
                   onUpdateSettings({ weekStart: Number(e.target.value) as 0 | 1 })
                 }
                 aria-label="Week start day"
-                className="h-7 px-2 rounded-lg border border-[#e5e2da] bg-white text-xs font-medium text-[#18181b]"
+                className="h-8 px-2 rounded-lg border border-[#e4e0d6] bg-[#faf9f6] text-xs font-medium text-[#18181b]"
               >
-                <option value={0}>Sunday</option>
-                <option value={1}>Monday</option>
+                <option value={0}>Sun</option>
+                <option value={1}>Mon</option>
               </select>
             </label>
 
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={settings.includeCover}
-                onChange={(e) => onUpdateSettings({ includeCover: e.target.checked })}
-                className="rounded border-stone-300"
-              />
-              Cover page
-            </label>
-
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={settings.showGapBorders}
-                onChange={(e) => onUpdateSettings({ showGapBorders: e.target.checked })}
-                className="rounded border-stone-300"
-              />
-              Collage gaps
-            </label>
-
-            <label className="inline-flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={settings.showWeekNumbers}
-                onChange={(e) => onUpdateSettings({ showWeekNumbers: e.target.checked })}
-                className="rounded border-stone-300"
-              />
-              Week #
-            </label>
+            <ToggleChip
+              checked={settings.includeCover}
+              label="Cover"
+              onChange={(v) => onUpdateSettings({ includeCover: v })}
+            />
+            <ToggleChip
+              checked={settings.showGapBorders}
+              label="Gaps"
+              onChange={(v) => onUpdateSettings({ showGapBorders: v })}
+            />
+            <ToggleChip
+              checked={settings.showWeekNumbers}
+              label="Week #"
+              onChange={(v) => onUpdateSettings({ showWeekNumbers: v })}
+            />
           </div>
         </div>
       </section>
 
+      {/* Calm empty-months heads-up when partially filled */}
+      {totalPhotos > 0 && emptyMonths.length > 0 && (
+        <div className="rounded-2xl bg-amber-50/75 border border-amber-200/80 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+          <span>
+            <strong>
+              {emptyMonths.length} {emptyMonths.length === 1 ? 'month is' : 'months are'} empty
+            </strong>{' '}
+            ({emptyMonths.map((m) => MONTH_SHORT[m]).join(', ')}) — they&apos;ll export as clean minimalist typographic pages.
+          </span>
+          <button
+            type="button"
+            onClick={() => onOpenMonthEditor(emptyMonths[0])}
+            className="font-semibold text-[#b84d27] hover:underline shrink-0"
+          >
+            Fill {MONTH_SHORT[emptyMonths[0]]} →
+          </button>
+        </div>
+      )}
+
       {/* Gallery Grid */}
       <div className={`grid ${gridColsClass} gap-6`}>
         {settings.includeCover && (
-          <figure className="space-y-2.5">
-            <CoverPagePreview
-              photosByMonth={photosByMonth}
-              settings={settings}
-              className="rounded-xl"
-            />
+          <figure className="space-y-2.5 group">
+            <button
+              type="button"
+              onClick={() => onInspectPage(-1)}
+              aria-label={`Inspect ${YEAR} cover page full size`}
+              className="relative block w-full text-left rounded-xl overflow-hidden focus-visible:outline-offset-4 transition-transform duration-200 hover:-translate-y-0.5"
+            >
+              <CoverPagePreview
+                photosByMonth={photosByMonth}
+                settings={settings}
+                className="rounded-xl"
+              />
+              <span className="absolute inset-0 bg-black/0 group-hover:bg-black/18 transition-colors flex items-center justify-center pointer-events-none">
+                <span className="opacity-0 group-hover:opacity-100 transition-opacity px-3 py-1.5 rounded-full bg-black/70 text-white text-xs font-medium inline-flex items-center gap-1.5 backdrop-blur-xs">
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  Preview
+                </span>
+              </span>
+            </button>
             <figcaption className="flex items-center justify-between px-1">
               <span className="text-xs font-semibold text-[#18181b]">Cover Page</span>
               <span className="text-[11px] text-[#666058]">Included in PDF &amp; ZIP</span>
@@ -301,9 +419,9 @@ export const ExportView: React.FC<ExportViewProps> = ({
           <figure key={month.monthIndex} className="space-y-2.5 group">
             <button
               type="button"
-              onClick={() => onOpenMonthEditor(month.monthIndex)}
-              className="block w-full text-left rounded-xl focus-visible:outline-offset-4 transition-transform duration-200 hover:-translate-y-0.5"
-              aria-label={`Edit ${MONTH_NAMES[month.monthIndex]} ${YEAR}`}
+              onClick={() => onInspectPage(month.monthIndex)}
+              className="relative block w-full text-left rounded-xl overflow-hidden focus-visible:outline-offset-4 transition-transform duration-200 hover:-translate-y-0.5"
+              aria-label={`Inspect ${MONTH_NAMES[month.monthIndex]} ${YEAR} full size`}
             >
               <CalendarPagePreview
                 month={month}
@@ -311,6 +429,12 @@ export const ExportView: React.FC<ExportViewProps> = ({
                 settings={settings}
                 className="rounded-xl"
               />
+              <span className="absolute inset-0 bg-black/0 group-hover:bg-black/18 transition-colors flex items-center justify-center pointer-events-none">
+                <span className="opacity-0 group-hover:opacity-100 transition-opacity px-3 py-1.5 rounded-full bg-black/70 text-white text-xs font-medium inline-flex items-center gap-1.5 backdrop-blur-xs">
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  Preview{settings.format === 'mobile' ? ' & Lock Screen' : ''}
+                </span>
+              </span>
             </button>
             <figcaption className="flex items-center justify-between px-1 gap-2">
               <div className="min-w-0 flex items-baseline gap-1.5">
@@ -327,7 +451,7 @@ export const ExportView: React.FC<ExportViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenMonthEditor(month.monthIndex)}
-                  className="h-7 px-2 rounded-lg text-[11px] font-medium text-[#4a4641] hover:bg-white hover:text-[#18181b] border border-transparent hover:border-[#e5e2da] inline-flex items-center gap-1 transition-colors"
+                  className="h-8 sm:h-7 px-2.5 sm:px-2 rounded-lg text-[11px] font-medium text-[#524d47] hover:bg-white hover:text-[#18181b] border border-transparent hover:border-[#e4e0d6] inline-flex items-center gap-1 transition-colors"
                 >
                   <Pencil className="w-3 h-3" />
                   Edit
@@ -336,7 +460,7 @@ export const ExportView: React.FC<ExportViewProps> = ({
                   type="button"
                   disabled={savingMonth === month.monthIndex || busy}
                   onClick={() => handleSaveOne(month.monthIndex)}
-                  className="h-7 px-2 rounded-lg text-[11px] font-medium text-[#18181b] bg-white border border-[#e5e2da] hover:bg-stone-50 inline-flex items-center gap-1 transition-colors disabled:opacity-50"
+                  className="h-8 sm:h-7 px-2.5 sm:px-2 rounded-lg text-[11px] font-medium text-[#18181b] bg-white border border-[#e4e0d6] hover:bg-stone-50 inline-flex items-center gap-1 transition-colors disabled:opacity-50"
                 >
                   <Download className="w-3 h-3" />
                   {savingMonth === month.monthIndex ? 'Saving…' : 'PNG'}

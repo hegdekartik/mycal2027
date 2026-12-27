@@ -39,8 +39,6 @@ async function getMediaPipeDetector(): Promise<MediaPipeDetector | null> {
 
   mediaPipePromise = (async () => {
     try {
-      const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 7000);
       const [{ FilesetResolver, FaceDetector }] = await Promise.all([
         import('@mediapipe/tasks-vision'),
       ]);
@@ -53,7 +51,6 @@ async function getMediaPipeDetector(): Promise<MediaPipeDetector | null> {
         runningMode: 'IMAGE',
         minDetectionConfidence: 0.45,
       });
-      window.clearTimeout(timeout);
       return detector as unknown as MediaPipeDetector;
     } catch {
       mediaPipeFailed = true;

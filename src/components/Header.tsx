@@ -17,16 +17,23 @@ export const Header: React.FC<HeaderProps> = ({
   monthsFilled,
 }) => {
   return (
-    <header className="sticky top-0 z-40 border-b border-[#e5e2da]/80 bg-[#f7f6f2]/85 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-2 sm:gap-3">
+    <header className="sticky top-0 z-40 border-b border-[#e4e0d6]/85 bg-[#f7f6f2]/88 backdrop-blur-md">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[#18181b] focus:text-white focus:text-sm focus:font-medium focus:shadow-lg"
+      >
+        Skip to main content
+      </a>
+
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand */}
         <button
           type="button"
           onClick={() => onTabChange('curate')}
           className="flex items-center gap-2 sm:gap-3 text-left rounded-xl shrink-0 focus-visible:outline-offset-4"
         >
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#18181b] text-[#faf9f6] flex items-center justify-center shadow-sm shrink-0">
-            <Calendar className="w-4 h-4 sm:w-[18px] sm:h-[18px]" strokeWidth={1.9} />
+          <div className="w-9 h-9 rounded-xl bg-[#18181b] text-[#faf9f6] flex items-center justify-center shadow-sm shrink-0">
+            <Calendar className="w-[18px] h-[18px]" strokeWidth={1.9} />
           </div>
           <div className="leading-tight">
             <div className="flex items-baseline gap-1 sm:gap-1.5">
@@ -37,8 +44,8 @@ export const Header: React.FC<HeaderProps> = ({
                 2027
               </span>
             </div>
-            <p className="hidden sm:block text-[11px] text-[#4a4641] tracking-tight">
-              Digital memory &amp; collage calendar
+            <p className="hidden sm:block text-[11px] text-[#524d47] tracking-tight">
+              Private photo memory calendar
             </p>
           </div>
         </button>
@@ -46,26 +53,27 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Primary 2-step switcher */}
         <nav
           aria-label="Calendar steps"
-          className="flex items-center p-1 rounded-full bg-white/90 border border-[#e5e2da] shadow-xs shrink-0"
+          className="flex items-center p-1 rounded-full bg-white/95 border border-[#e4e0d6] shadow-xs shrink-0"
         >
           <button
             type="button"
             onClick={() => onTabChange('curate')}
             aria-current={activeTab === 'curate' ? 'page' : undefined}
-            className={`min-h-9 px-3 sm:px-4 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition-all ${
+            className={`min-h-10 sm:min-h-9 px-3 sm:px-4 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition-all ${
               activeTab === 'curate'
                 ? 'bg-[#18181b] text-white shadow-xs'
-                : 'text-[#4a4641] hover:text-[#18181b]'
+                : 'text-[#524d47] hover:text-[#18181b]'
             }`}
           >
             <Images className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
+            <span className="hidden md:inline text-[11px] opacity-65 tabular-nums">1.</span>
             <span>Curate</span>
             {totalPhotos > 0 && (
               <span
                 className={`ml-0.5 text-[11px] tabular-nums px-1.5 py-0.5 rounded-full leading-none ${
                   activeTab === 'curate'
                     ? 'bg-white/20 text-white'
-                    : 'bg-stone-100 text-[#4a4641]'
+                    : 'bg-stone-100 text-[#524d47]'
                 }`}
               >
                 {totalPhotos}
@@ -77,26 +85,44 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => onTabChange('export')}
             aria-current={activeTab === 'export' ? 'page' : undefined}
-            className={`min-h-9 px-3 sm:px-4 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition-all ${
+            className={`min-h-10 sm:min-h-9 px-3 sm:px-4 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-1.5 transition-all ${
               activeTab === 'export'
                 ? 'bg-[#18181b] text-white shadow-xs'
-                : 'text-[#4a4641] hover:text-[#18181b]'
+                : 'text-[#524d47] hover:text-[#18181b]'
             }`}
           >
             <Download className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
-            <span className="sm:hidden">Preview</span>
+            <span className="hidden md:inline text-[11px] opacity-65 tabular-nums">2.</span>
+            <span className="sm:hidden">Save</span>
             <span className="hidden sm:inline">Preview &amp; Save</span>
           </button>
         </nav>
 
-        {/* Privacy indicator (desktop) */}
-        <div className="hidden lg:flex items-center gap-2 text-xs text-[#4a4641]">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50/80 border border-emerald-200/70 text-emerald-800 font-medium">
-            <ShieldCheck className="w-3.5 h-3.5" strokeWidth={2} />
-            Private · On-device
+        {/* Privacy + completion indicator */}
+        <div className="hidden sm:flex items-center gap-2 text-xs text-[#524d47] shrink-0">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border font-medium tabular-nums ${
+              monthsFilled === 12
+                ? 'bg-emerald-50 border-emerald-200/80 text-emerald-800'
+                : 'bg-white/80 border-[#e4e0d6] text-[#524d47]'
+            }`}
+            title={`${monthsFilled} of 12 months have photos`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                monthsFilled === 12
+                  ? 'bg-emerald-600'
+                  : monthsFilled > 0
+                  ? 'bg-[#b84d27]'
+                  : 'bg-stone-300'
+              }`}
+              aria-hidden="true"
+            />
+            {monthsFilled}/12
           </span>
-          <span className="text-[11px] tabular-nums text-[#666058]">
-            {monthsFilled}/12 mo
+          <span className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-200/70 text-emerald-800 font-medium">
+            <ShieldCheck className="w-3.5 h-3.5" strokeWidth={2} />
+            On-device
           </span>
         </div>
       </div>

@@ -7,7 +7,8 @@
   --color-surface: #ffffff;
   --color-ink: #18181b;
   --color-muted: #524d47;
-  --color-subtle: #6e6860;
+  --color-subtle: #666058;
+  --color-placeholder: #78716c;
   --color-line: #e4e0d6;
   --color-accent: #b84d27;
   --color-focus: #2563eb;
@@ -27,10 +28,19 @@
     margin: 0;
     min-height: 100dvh;
     background:
-      radial-gradient(circle at 8% 0%, rgba(235, 229, 217, 0.55) 0%, transparent 42%),
-      radial-gradient(circle at 95% 12%, rgba(226, 232, 240, 0.4) 0%, transparent 38%),
+      radial-gradient(circle at 8% 0%, rgba(235, 229, 217, 0.58) 0%, transparent 42%),
+      radial-gradient(circle at 95% 12%, rgba(226, 232, 240, 0.42) 0%, transparent 38%),
       var(--color-paper);
     color: var(--color-ink);
+    overflow-x: clip;
+  }
+
+  button,
+  [role="button"],
+  a,
+  select,
+  label {
+    touch-action: manipulation;
   }
 
   button,
@@ -45,9 +55,14 @@
     cursor: not-allowed;
   }
 
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-placeholder);
+  }
+
   /* Match selection & native form accents to the editorial palette */
   ::selection {
-    background-color: rgba(194, 89, 52, 0.16);
+    background-color: rgba(184, 77, 39, 0.16);
     color: #18181b;
   }
 
@@ -61,21 +76,21 @@
   }
 }
 
-/* Native <dialog> modal scroll containment & styling (Modern Web Guidance) */
+/* Native <dialog> modal scroll containment & styling */
 dialog:modal {
   overscroll-behavior: contain;
   margin: auto;
   padding: 0;
   border: 0;
   background: transparent;
-  max-width: min(96vw, 960px);
-  max-height: min(94dvh, 920px);
+  max-width: min(96vw, 1080px);
+  max-height: min(94dvh, 940px);
   overflow: visible;
 }
 
 dialog::backdrop {
-  background-color: rgba(24, 24, 27, 0.52);
-  backdrop-filter: blur(4px);
+  background-color: rgba(20, 20, 22, 0.56);
+  backdrop-filter: blur(5px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
@@ -106,7 +121,19 @@ dialog[open]::backdrop {
 }
 
 .animate-step-in {
-  animation: stepEnter 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: stepEnter 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-toast-in {
+  animation: toastEnter 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-fade-in {
+  animation: fadeIn 160ms ease-out;
+}
+
+.pb-safe {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
 
 .drag-handle {
@@ -123,7 +150,16 @@ dialog[open]::backdrop {
 /* Custom hairline scrollbars for compact thumbnail strips */
 .thin-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(87, 83, 78, 0.25) transparent;
+  scrollbar-color: rgba(82, 77, 71, 0.25) transparent;
+}
+
+/* Tactile no-scrollbar utility for horizontal pill strips on mobile */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes stepEnter {
@@ -148,6 +184,17 @@ dialog[open]::backdrop {
   }
 }
 
+@keyframes toastEnter {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -162,6 +209,8 @@ dialog[open]::backdrop {
     scroll-behavior: auto;
   }
   .animate-step-in,
+  .animate-toast-in,
+  .animate-fade-in,
   dialog[open],
   dialog[open]::backdrop {
     animation: none !important;

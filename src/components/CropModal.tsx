@@ -1,5 +1,6 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
+  RotateCcw,
   RotateCw,
   ScanFace,
   Sparkles,
@@ -12,7 +13,6 @@ import type { CropState, PhotoItem } from '../types';
 import {
   computeCropWindow,
   getImageDrawTransform,
-  getRotatedDims,
   rotatePoint,
 } from '../lib/cropMath';
 import { analyzeAutoCrop, loadImageFromBlob } from '../lib/smartCrop';
@@ -23,6 +23,15 @@ interface CropModalProps {
   slotLabel: string;
   onSave: (photoId: string, crop: CropState) => void;
   onClose: () => void;
+}
+
+function cropsDiffer(a: CropState, b: CropState): boolean {
+  return (
+    Math.abs(a.cx - b.cx) > 0.002 ||
+    Math.abs(a.cy - b.cy) > 0.002 ||
+    Math.abs(a.zoom - b.zoom) > 0.005 ||
+    a.rotation !== b.rotation
+  );
 }
 
 export const CropModal: React.FC<CropModalProps> = ({
@@ -42,6 +51,7 @@ export const CropModal: React.FC<CropModalProps> = ({
   const [showFaces, setShowFaces] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
 
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -51,6 +61,12 @@ export const CropModal: React.FC<CropModalProps> = ({
     viewW: number;
     viewH: number;
   } | null>(null);
+  const pinchRef = useRef<{
+    startDist: number;
+    startZoom: number;
+  } | null>(null);
+
+  const safeAspect = Math.max(0.35, Math.min(3.5, slotAspect));
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -59,6 +75,9 @@ export const CropModal: React.FC<CropModalProps> = ({
     if (photo) {
       setDraft({ ...photo.crop });
       setShowFaces(true);
+      pointersRef.current.clear();
+      dragRef.current = null;
+      pinchRef.current = null;
       if (!dialog.open) dialog.showModal();
     } else if (dialog.open) {
       dialog.close();
@@ -89,6 +108,8 @@ export const CropModal: React.FC<CropModalProps> = ({
     }
   }, []);
 
+  const hasDraft = Boolean(draft);
+
   useEffect(() => {
     if (!photo) return;
     const el = frameRef.current;
@@ -104,14 +125,143 @@ export const CropModal: React.FC<CropModalProps> = ({
     const ro = new ResizeObserver(update);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [photo, draft?.rotation]);
+  }, [photo, hasDraft, draft?.rotation]);
 
-  const handleClose = () => {
+  // Native non-passive wheel listener so zooming never scrolls the page/modal
+  useEffect(() => {
+    const el = frameRef.current;
+    if (!el || !photo) return;
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = -e.deltaY * 0.0018;
+      setDraft((prev) => {
+        if (!prev) return prev;
+        const nextZoom = Math.max(1, Math.min(3.5, prev.zoom + delta));
+        const clamped = computeCropWindow(
+          photo.width,
+          photo.height,
+          { ...prev, zoom: nextZoom },
+          safeAspect
+        );
+        return {
+          ...prev,
+          zoom: clamped.zoom,
+          cx: clamped.cx,
+          cy: clamped.cy,
+          source: 'manual',
+        };
+      });
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [photo, hasDraft, safeAspect]);
+
+  const handleClose = useCallback(() => {
     const dialog = dialogRef.current;
     if (dialog) dialog.returnValue = '';
     setDraft(null);
     onClose();
-  };
+  }, [onClose]);
+
+  const handleSave = useCallback(() => {
+    if (!photo || !draft) return;
+    const win = computeCropWindow(photo.width, photo.height, draft, safeAspect);
+    onSave(photo.id, {
+      ...draft,
+      cx: win.cx,
+      cy: win.cy,
+      zoom: win.zoom,
+    });
+    handleClose();
+  }, [photo, draft, safeAspect, onSave, handleClose]);
+
+  const handleRotate = useCallback(() => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      const nextRotation = ((prev.rotation + 90) % 360) as 0 | 90 | 180 | 270;
+      const p = rotatePoint(prev.cx, prev.cy, 90);
+      return {
+        ...prev,
+        rotation: nextRotation,
+        cx: p.x,
+        cy: p.y,
+        source: 'manual',
+      };
+    });
+  }, []);
+
+  const handleResetCenter = useCallback(() => {
+    setDraft((prev) =>
+      prev
+        ? {
+            ...prev,
+            cx: 0.5,
+            cy: 0.5,
+            zoom: 1,
+            source: 'manual',
+          }
+        : prev
+    );
+  }, []);
+
+  const applyZoomDelta = useCallback(
+    (delta: number) => {
+      if (!photo) return;
+      setDraft((prev) => {
+        if (!prev) return prev;
+        const z = Math.max(1, Math.min(3.5, Number((prev.zoom + delta).toFixed(2))));
+        const c = computeCropWindow(photo.width, photo.height, { ...prev, zoom: z }, safeAspect);
+        return { ...prev, zoom: c.zoom, cx: c.cx, cy: c.cy, source: 'manual' };
+      });
+    },
+    [photo, safeAspect]
+  );
+
+  // Keyboard shortcuts for fine framing control
+  useEffect(() => {
+    if (!photo) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+
+      const step = e.shiftKey ? 0.05 : 0.015;
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+        e.preventDefault();
+        setDraft((prev) => {
+          if (!prev) return prev;
+          const dx = e.key === 'ArrowLeft' ? step : e.key === 'ArrowRight' ? -step : 0;
+          const dy = e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0;
+          const c = computeCropWindow(
+            photo.width,
+            photo.height,
+            { ...prev, cx: prev.cx + dx, cy: prev.cy + dy },
+            safeAspect
+          );
+          return { ...prev, cx: c.cx, cy: c.cy, source: 'manual' };
+        });
+      } else if (e.key === '+' || e.key === '=') {
+        e.preventDefault();
+        applyZoomDelta(0.15);
+      } else if (e.key === '-') {
+        e.preventDefault();
+        applyZoomDelta(-0.15);
+      } else if (e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        handleRotate();
+      } else if (e.key === '0') {
+        e.preventDefault();
+        handleResetCenter();
+      } else if (e.key === 'Enter' && target?.tagName !== 'BUTTON') {
+        e.preventDefault();
+        handleSave();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [photo, safeAspect, applyZoomDelta, handleRotate, handleResetCenter, handleSave]);
 
   if (!photo || !draft) {
     return (
@@ -119,14 +269,12 @@ export const CropModal: React.FC<CropModalProps> = ({
     );
   }
 
-  const safeAspect = Math.max(0.35, Math.min(3.5, slotAspect));
   const win = computeCropWindow(photo.width, photo.height, draft, safeAspect);
   const geom =
     frameSize.w > 0 && frameSize.h > 0
       ? getImageDrawTransform(photo.width, photo.height, draft, frameSize.w, frameSize.h)
       : null;
 
-  const { width: rotW, height: rotH } = getRotatedDims(photo.width, photo.height, draft.rotation);
   const rotatedFaces = (draft.detectedFaces ?? []).map((f) => {
     const p1 = rotatePoint(f.x, f.y, draft.rotation);
     const p2 = rotatePoint(f.x + f.w, f.y + f.h, draft.rotation);
@@ -138,22 +286,58 @@ export const CropModal: React.FC<CropModalProps> = ({
     };
   });
 
+  const isDirty = cropsDiffer(draft, photo.crop);
+
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || frameSize.w <= 0 || frameSize.h <= 0) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if (frameSize.w <= 0 || frameSize.h <= 0) return;
+
     e.currentTarget.setPointerCapture(e.pointerId);
-    setIsDragging(true);
-    dragRef.current = {
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      startCx: win.cx,
-      startCy: win.cy,
-      viewW: win.viewW,
-      viewH: win.viewH,
-    };
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size === 2) {
+      const [p1, p2] = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      pinchRef.current = { startDist: Math.max(10, dist), startZoom: draft.zoom };
+      dragRef.current = null;
+      setIsDragging(false);
+    } else if (pointersRef.current.size === 1) {
+      setIsDragging(true);
+      dragRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        startCx: win.cx,
+        startCy: win.cy,
+        viewW: win.viewW,
+        viewH: win.viewH,
+      };
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Pinch-to-zoom with two pointers
+    if (pointersRef.current.size === 2 && pinchRef.current) {
+      const [p1, p2] = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const scale = dist / pinchRef.current.startDist;
+      const nextZoom = Math.max(1, Math.min(3.5, pinchRef.current.startZoom * scale));
+      setDraft((prev) => {
+        if (!prev) return prev;
+        const c = computeCropWindow(
+          photo.width,
+          photo.height,
+          { ...prev, zoom: nextZoom },
+          safeAspect
+        );
+        return { ...prev, zoom: c.zoom, cx: c.cx, cy: c.cy, source: 'manual' };
+      });
+      return;
+    }
+
     const d = dragRef.current;
     if (!d || d.pointerId !== e.pointerId || frameSize.w <= 0 || frameSize.h <= 0) return;
     const dxPx = e.clientX - d.startX;
@@ -179,52 +363,14 @@ export const CropModal: React.FC<CropModalProps> = ({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
     if (dragRef.current?.pointerId === e.pointerId) {
       dragRef.current = null;
       setIsDragging(false);
     }
-  };
-
-  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    const delta = -e.deltaY * 0.0018;
-    const nextZoom = Math.max(1, Math.min(3.5, draft.zoom + delta));
-    const clamped = computeCropWindow(
-      photo.width,
-      photo.height,
-      { ...draft, zoom: nextZoom },
-      safeAspect
-    );
-    setDraft({
-      ...draft,
-      zoom: clamped.zoom,
-      cx: clamped.cx,
-      cy: clamped.cy,
-      source: 'manual',
-    });
-  };
-
-  const handleRotate = () => {
-    const nextRotation = ((draft.rotation + 90) % 360) as 0 | 90 | 180 | 270;
-    // Rotate current center point along with the image so framing stays intuitive
-    const p = rotatePoint(draft.cx, draft.cy, 90);
-    setDraft({
-      ...draft,
-      rotation: nextRotation,
-      cx: p.x,
-      cy: p.y,
-      source: 'manual',
-    });
-  };
-
-  const handleResetCenter = () => {
-    setDraft({
-      ...draft,
-      cx: 0.5,
-      cy: 0.5,
-      zoom: 1,
-      source: 'manual',
-    });
   };
 
   const handleAutoFrame = async () => {
@@ -256,14 +402,21 @@ export const CropModal: React.FC<CropModalProps> = ({
       onClose={handleClose}
       className="w-full max-w-3xl"
     >
-      <div className="bg-white rounded-3xl border border-[#e5e2da] shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
+      <div className="bg-white rounded-3xl border border-[#e4e0d6] shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
         {/* Header */}
-        <div className="px-5 sm:px-6 py-4 border-b border-[#e5e2da] flex items-center justify-between gap-3">
+        <div className="px-5 sm:px-6 py-4 border-b border-[#e4e0d6] flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h1 id={titleId} className="text-base sm:text-lg font-semibold text-[#18181b] truncate">
-              Frame &amp; Crop Photo
-            </h1>
-            <div className="mt-0.5 flex items-center flex-wrap gap-2 text-xs text-[#4a4641]">
+            <div className="flex items-center gap-2">
+              <h2 id={titleId} className="text-base sm:text-lg font-semibold text-[#18181b] truncate">
+                Frame &amp; Crop Photo
+              </h2>
+              {isDirty && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[10px] font-semibold shrink-0">
+                  Unsaved
+                </span>
+              )}
+            </div>
+            <div className="mt-0.5 flex items-center flex-wrap gap-2 text-xs text-[#524d47]">
               <span>{slotLabel}</span>
               <span className="text-stone-300">·</span>
               <span
@@ -272,7 +425,7 @@ export const CropModal: React.FC<CropModalProps> = ({
                     ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
                     : draft.source === 'smart'
                     ? 'bg-amber-50 text-amber-800 border border-amber-200/70'
-                    : 'bg-stone-100 text-[#4a4641]'
+                    : 'bg-stone-100 text-[#524d47]'
                 }`}
               >
                 {draft.source === 'face-native' || draft.source === 'face-ai' ? (
@@ -289,7 +442,7 @@ export const CropModal: React.FC<CropModalProps> = ({
             type="button"
             onClick={handleClose}
             aria-label="Close crop editor"
-            className="w-10 h-10 rounded-full flex items-center justify-center text-[#4a4641] hover:bg-stone-100 hover:text-[#18181b] transition-colors shrink-0"
+            className="w-10 h-10 rounded-full flex items-center justify-center text-[#524d47] hover:bg-stone-100 hover:text-[#18181b] transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -299,20 +452,22 @@ export const CropModal: React.FC<CropModalProps> = ({
         <div className="bg-[#18181b]/95 p-4 sm:p-6 flex flex-col items-center justify-center overflow-hidden flex-1 min-h-[260px]">
           <div
             ref={frameRef}
+            tabIndex={0}
+            role="application"
+            aria-label="Interactive photo crop frame. Drag or use arrow keys to reposition, scroll or press plus and minus to zoom."
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
-            onWheel={handleWheel}
             style={{
               aspectRatio: String(safeAspect),
-              maxHeight: '50dvh',
+              maxHeight: '48dvh',
               maxWidth: '100%',
               width: safeAspect >= 1 ? 'min(100%, 560px)' : 'auto',
               height: safeAspect < 1 ? 'min(48dvh, 460px)' : 'auto',
               touchAction: 'none',
             }}
-            className={`relative overflow-hidden rounded-xl shadow-2xl ring-2 ring-white/80 select-none ${
+            className={`relative overflow-hidden rounded-xl shadow-2xl ring-2 ring-white/85 select-none focus-visible:ring-[#2563eb] focus-visible:outline-none ${
               isDragging ? 'cursor-grabbing' : 'cursor-grab'
             }`}
           >
@@ -339,10 +494,10 @@ export const CropModal: React.FC<CropModalProps> = ({
 
             {/* Subtle rule-of-thirds overlay */}
             <div className="absolute inset-0 pointer-events-none">
-              <div className="absolute inset-y-0 left-1/3 w-px bg-white/25" />
-              <div className="absolute inset-y-0 left-2/3 w-px bg-white/25" />
-              <div className="absolute inset-x-0 top-1/3 h-px bg-white/25" />
-              <div className="absolute inset-x-0 top-2/3 h-px bg-white/25" />
+              <div className="absolute inset-y-0 left-1/3 w-px bg-white/28" />
+              <div className="absolute inset-y-0 left-2/3 w-px bg-white/28" />
+              <div className="absolute inset-x-0 top-1/3 h-px bg-white/28" />
+              <div className="absolute inset-x-0 top-2/3 h-px bg-white/28" />
             </div>
 
             {/* Detected face boxes overlay */}
@@ -355,8 +510,6 @@ export const CropModal: React.FC<CropModalProps> = ({
                 const topPct = ((f.y - win.top) / win.viewH) * 100;
                 const widthPct = (f.w / win.viewW) * 100;
                 const heightPct = (f.h / win.viewH) * 100;
-                void rotW;
-                void rotH;
                 return (
                   <div
                     key={idx}
@@ -372,25 +525,21 @@ export const CropModal: React.FC<CropModalProps> = ({
                 );
               })}
           </div>
-          <p className="mt-3 text-[11px] text-white/65">
-            Drag to reposition · Scroll or slide to zoom · Output matches this exact frame
+          <p className="mt-3 text-[11px] text-white/70 text-center">
+            Drag to pan · Pinch or scroll to zoom · Arrows / R / 0 shortcuts · Output matches this frame
           </p>
         </div>
 
         {/* Controls footer */}
-        <div className="px-5 sm:px-6 py-4 bg-white border-t border-[#e5e2da] space-y-4">
+        <div className="px-5 sm:px-6 py-4 bg-white border-t border-[#e4e0d6] space-y-3.5 pb-safe">
           {/* Zoom slider + tools */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="flex items-center gap-2.5 flex-1 min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4">
+            <div className="flex items-center gap-2 flex-1 min-w-0">
               <button
                 type="button"
                 aria-label="Zoom out"
-                onClick={() => {
-                  const z = Math.max(1, Number((draft.zoom - 0.15).toFixed(2)));
-                  const c = computeCropWindow(photo.width, photo.height, { ...draft, zoom: z }, safeAspect);
-                  setDraft({ ...draft, zoom: c.zoom, cx: c.cx, cy: c.cy, source: 'manual' });
-                }}
-                className="w-9 h-9 rounded-lg border border-[#e5e2da] flex items-center justify-center text-[#4a4641] hover:bg-stone-50"
+                onClick={() => applyZoomDelta(-0.15)}
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-lg border border-[#e4e0d6] flex items-center justify-center text-[#524d47] hover:bg-stone-50 shrink-0"
               >
                 <ZoomOut className="w-4 h-4" />
               </button>
@@ -406,21 +555,17 @@ export const CropModal: React.FC<CropModalProps> = ({
                   const c = computeCropWindow(photo.width, photo.height, { ...draft, zoom: z }, safeAspect);
                   setDraft({ ...draft, zoom: c.zoom, cx: c.cx, cy: c.cy, source: 'manual' });
                 }}
-                className="flex-1 h-2"
+                className="flex-1 h-2 min-w-0"
               />
               <button
                 type="button"
                 aria-label="Zoom in"
-                onClick={() => {
-                  const z = Math.min(3.5, Number((draft.zoom + 0.15).toFixed(2)));
-                  const c = computeCropWindow(photo.width, photo.height, { ...draft, zoom: z }, safeAspect);
-                  setDraft({ ...draft, zoom: c.zoom, cx: c.cx, cy: c.cy, source: 'manual' });
-                }}
-                className="w-9 h-9 rounded-lg border border-[#e5e2da] flex items-center justify-center text-[#4a4641] hover:bg-stone-50"
+                onClick={() => applyZoomDelta(0.15)}
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-lg border border-[#e4e0d6] flex items-center justify-center text-[#524d47] hover:bg-stone-50 shrink-0"
               >
                 <ZoomIn className="w-4 h-4" />
               </button>
-              <span className="text-xs font-medium tabular-nums text-[#4a4641] w-10 text-right">
+              <span className="text-xs font-medium tabular-nums text-[#524d47] w-11 text-right shrink-0">
                 {Math.round(draft.zoom * 100)}%
               </span>
             </div>
@@ -430,15 +575,15 @@ export const CropModal: React.FC<CropModalProps> = ({
                 type="button"
                 onClick={handleAutoFrame}
                 disabled={isAutoFraming}
-                className="min-h-9 px-3 rounded-lg border border-[#e5e2da] bg-white text-xs font-medium text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1.5 disabled:opacity-60"
+                className="min-h-10 sm:min-h-9 px-3 rounded-lg border border-[#e4e0d6] bg-white text-xs font-medium text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1.5 disabled:opacity-60"
               >
                 <ScanFace className="w-3.5 h-3.5 text-emerald-700" />
-                {isAutoFraming ? 'Detecting…' : 'Auto-frame faces'}
+                {isAutoFraming ? 'Detecting…' : 'Auto-frame'}
               </button>
               <button
                 type="button"
                 onClick={handleRotate}
-                className="min-h-9 px-3 rounded-lg border border-[#e5e2da] bg-white text-xs font-medium text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1.5"
+                className="min-h-10 sm:min-h-9 px-3 rounded-lg border border-[#e4e0d6] bg-white text-xs font-medium text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1.5"
               >
                 <RotateCw className="w-3.5 h-3.5" />
                 Rotate
@@ -446,26 +591,47 @@ export const CropModal: React.FC<CropModalProps> = ({
               <button
                 type="button"
                 onClick={handleResetCenter}
-                className="min-h-9 px-3 rounded-lg border border-[#e5e2da] bg-white text-xs font-medium text-[#4a4641] hover:text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1.5"
+                className="min-h-10 sm:min-h-9 px-3 rounded-lg border border-[#e4e0d6] bg-white text-xs font-medium text-[#524d47] hover:text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1.5"
               >
                 <Undo2 className="w-3.5 h-3.5" />
-                Reset
+                Center
               </button>
+              {isDirty && (
+                <button
+                  type="button"
+                  onClick={() => setDraft({ ...photo.crop })}
+                  className="min-h-10 sm:min-h-9 px-3 rounded-lg border border-[#e4e0d6] bg-stone-50 text-xs font-medium text-[#524d47] hover:text-[#18181b] hover:bg-stone-100 inline-flex items-center gap-1.5"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Revert
+                </button>
+              )}
             </div>
           </div>
 
           {/* Save / Cancel row */}
           <div className="flex items-center justify-between gap-3 pt-1">
             {rotatedFaces.length > 0 ? (
-              <label className="inline-flex items-center gap-2 text-xs text-[#4a4641] cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={showFaces}
-                  onChange={(e) => setShowFaces(e.target.checked)}
-                  className="rounded border-stone-300"
-                />
-                Show face guide
-              </label>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showFaces}
+                onClick={() => setShowFaces((v) => !v)}
+                className="inline-flex items-center gap-2 text-xs text-[#524d47] hover:text-[#18181b]"
+              >
+                <span
+                  className={`relative w-8 h-5 rounded-full transition-colors shrink-0 ${
+                    showFaces ? 'bg-emerald-600' : 'bg-stone-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
+                      showFaces ? 'translate-x-3' : 'translate-x-0'
+                    }`}
+                  />
+                </span>
+                Face guide
+              </button>
             ) : (
               <span className="text-xs text-[#666058]">
                 Tip: Rotate if portrait is sideways
@@ -476,22 +642,14 @@ export const CropModal: React.FC<CropModalProps> = ({
               <button
                 type="button"
                 onClick={handleClose}
-                className="min-h-10 px-4 rounded-xl border border-[#e5e2da] bg-white text-sm font-medium text-[#4a4641] hover:text-[#18181b] hover:bg-stone-50"
+                className="min-h-11 sm:min-h-10 px-4 rounded-xl border border-[#e4e0d6] bg-white text-sm font-medium text-[#524d47] hover:text-[#18181b] hover:bg-stone-50"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  onSave(photo.id, {
-                    ...draft,
-                    cx: win.cx,
-                    cy: win.cy,
-                    zoom: win.zoom,
-                  });
-                  handleClose();
-                }}
-                className="min-h-10 px-5 rounded-xl bg-[#18181b] text-white text-sm font-semibold hover:bg-zinc-800 transition-colors"
+                onClick={handleSave}
+                className="min-h-11 sm:min-h-10 px-5 rounded-xl bg-[#18181b] text-white text-sm font-semibold hover:bg-zinc-800 active:scale-[0.98] transition-all"
               >
                 Save Crop
               </button>

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { CalendarSettings, CropState, MonthData, PhotoItem } from './types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Undo2, X } from 'lucide-react';
+import type { CalendarSettings, CropState, MonthData, PageFormatId, PhotoItem } from './types';
 import {
   DEFAULT_SETTINGS,
   getCollageContainerRect,
@@ -26,7 +27,15 @@ import { CurateView } from './components/CurateView';
 import { ExportView } from './components/ExportView';
 import { CropModal } from './components/CropModal';
 import { MonthEditorModal } from './components/MonthEditorModal';
+import { PageLightboxModal } from './components/PageLightboxModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
+
+interface ToastState {
+  id: number;
+  message: string;
+  undoLabel?: string;
+  onUndo?: () => void;
+}
 
 function uid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -45,9 +54,10 @@ export function App() {
 
   const [uploadStatus, setUploadStatus] = useState<{ label: string; progress: number } | null>(null);
   const [exportStatus, setExportStatus] = useState<{ label: string; progress: number } | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
 
   const [editingMonth, setEditingMonth] = useState<number | null>(null);
+  const [inspectPage, setInspectPage] = useState<number | null>(null);
   const [cropTarget, setCropTarget] = useState<{
     photo: PhotoItem;
     slotAspect: number;
@@ -56,15 +66,45 @@ export function App() {
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [downloadingMonthPng, setDownloadingMonthPng] = useState(false);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
+  const pendingRevokeRef = useRef<Array<{ url?: string; thumbUrl?: string }>>([]);
+  const toastSeqRef = useRef(0);
+
+  const flushPendingRevokes = useCallback(() => {
+    for (const entry of pendingRevokeRef.current) {
+      if (entry.url) URL.revokeObjectURL(entry.url);
+      if (entry.thumbUrl && entry.thumbUrl !== entry.url) URL.revokeObjectURL(entry.thumbUrl);
+    }
+    pendingRevokeRef.current = [];
   }, []);
+
+  const showToast = useCallback(
+    (message: string, opts?: { undoLabel?: string; onUndo?: () => void }) => {
+      toastSeqRef.current++;
+      setToast({
+        id: toastSeqRef.current,
+        message,
+        undoLabel: opts?.undoLabel,
+        onUndo: opts?.onUndo,
+      });
+    },
+    []
+  );
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 3500);
+    const duration = toast.onUndo ? 5500 : 3600;
+    const t = window.setTimeout(() => {
+      setToast(null);
+      flushPendingRevokes();
+    }, duration);
     return () => window.clearTimeout(t);
-  }, [toast]);
+  }, [toast, flushPendingRevokes]);
+
+  useEffect(() => {
+    return () => {
+      flushPendingRevokes();
+    };
+  }, [flushPendingRevokes]);
 
   // Restore saved project from IndexedDB on load
   useEffect(() => {
@@ -105,9 +145,14 @@ export function App() {
     return grouped;
   }, [photos]);
 
-  const monthsFilled = useMemo(
-    () => photosByMonth.filter((arr) => arr.length > 0).length,
+  const photoCountsByMonth = useMemo(
+    () => photosByMonth.map((arr) => arr.length),
     [photosByMonth]
+  );
+
+  const monthsFilled = useMemo(
+    () => photoCountsByMonth.filter((count) => count > 0).length,
+    [photoCountsByMonth]
   );
 
   const ingestFiles = useCallback(
@@ -125,11 +170,12 @@ export function App() {
       const runningCounts = photosByMonth.map((arr) => arr.length);
       const created: PhotoItem[] = [];
       let facesFoundTotal = 0;
+      let exifMatchedCount = 0;
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         setUploadStatus({
-          label: `Framing photo ${i + 1} of ${files.length} (auto-detecting faces)…`,
+          label: `Framing photo ${i + 1} of ${files.length} · ${file.name}`,
           progress: i / files.length,
         });
 
@@ -142,6 +188,7 @@ export function App() {
             mIdx = targetMonth;
           } else if (assignMode === 'exif' && typeof processed.exifMonth === 'number') {
             mIdx = processed.exifMonth;
+            exifMatchedCount++;
           } else {
             // Fill the least-populated month first (ties go Jan -> Dec)
             let bestMonth = 0;
@@ -189,11 +236,19 @@ export function App() {
         setPhotos((prev) => [...prev, ...created]);
         savePhotos(created);
         const faceMsg =
-          facesFoundTotal > 0 ? ` · ${facesFoundTotal} face${facesFoundTotal === 1 ? '' : 's'} framed` : '';
+          facesFoundTotal > 0
+            ? ` · ${facesFoundTotal} face${facesFoundTotal === 1 ? '' : 's'} framed`
+            : '';
+        const exifMsg =
+          typeof targetMonth !== 'number' && assignMode === 'exif'
+            ? exifMatchedCount > 0
+              ? ` · ${exifMatchedCount} by date`
+              : ' · no EXIF dates, spread evenly'
+            : '';
         const whereMsg =
           typeof targetMonth === 'number' ? ` to ${MONTH_NAMES[targetMonth]}` : '';
         showToast(
-          `Added ${created.length} photo${created.length === 1 ? '' : 's'}${whereMsg}${faceMsg}`
+          `Added ${created.length} photo${created.length === 1 ? '' : 's'}${whereMsg}${exifMsg}${faceMsg}`
         );
       }
     },
@@ -204,6 +259,10 @@ export function App() {
     setMonths((prev) =>
       prev.map((m) => (m.monthIndex === monthIndex ? { ...m, ...patch } : m))
     );
+  }, []);
+
+  const handleFormatChange = useCallback((format: PageFormatId) => {
+    setSettings((prev) => ({ ...prev, format }));
   }, []);
 
   const handleCycleLayout = useCallback(
@@ -254,6 +313,34 @@ export function App() {
     []
   );
 
+  const handleReorderPhoto = useCallback(
+    (monthIndex: number, photoId: string, targetIndex: number) => {
+      setPhotos((prev) => {
+        const list = prev
+          .filter((p) => p.monthIndex === monthIndex)
+          .sort((a, b) => a.order - b.order);
+        const fromIdx = list.findIndex((p) => p.id === photoId);
+        if (fromIdx === -1) return prev;
+        const boundedTarget = Math.max(0, Math.min(list.length - 1, targetIndex));
+        if (fromIdx === boundedTarget) return prev;
+
+        const reordered = [...list];
+        const [moved] = reordered.splice(fromIdx, 1);
+        reordered.splice(boundedTarget, 0, moved);
+
+        const updatedMap = new Map<string, number>();
+        reordered.forEach((p, order) => updatedMap.set(p.id, order));
+
+        const next = prev.map((p) =>
+          updatedMap.has(p.id) ? { ...p, order: updatedMap.get(p.id)! } : p
+        );
+        savePhotos(next.filter((p) => updatedMap.has(p.id)));
+        return next;
+      });
+    },
+    []
+  );
+
   const handleMovePhotoToMonth = useCallback(
     (photoId: string, targetMonth: number) => {
       setPhotos((prev) => {
@@ -276,17 +363,36 @@ export function App() {
     [showToast]
   );
 
-  const handleDeletePhoto = useCallback((photoId: string) => {
-    setPhotos((prev) => {
-      const target = prev.find((p) => p.id === photoId);
-      if (target?.url) URL.revokeObjectURL(target.url);
-      if (target?.thumbUrl && target.thumbUrl !== target.url) URL.revokeObjectURL(target.thumbUrl);
-      return prev.filter((p) => p.id !== photoId);
-    });
-    deletePhotoFromDB(photoId);
-  }, []);
+  const handleDeletePhoto = useCallback(
+    (photoId: string) => {
+      const target = photos.find((p) => p.id === photoId);
+      if (!target) return;
+
+      // Delay revoking object URLs until the Undo window closes
+      pendingRevokeRef.current.push({ url: target.url, thumbUrl: target.thumbUrl });
+      setPhotos((prev) => prev.filter((p) => p.id !== photoId));
+      deletePhotoFromDB(photoId);
+
+      showToast(`Removed photo from ${MONTH_NAMES[target.monthIndex]}`, {
+        undoLabel: 'Undo',
+        onUndo: () => {
+          pendingRevokeRef.current = pendingRevokeRef.current.filter(
+            (e) => e.url !== target.url
+          );
+          setPhotos((prev) => {
+            if (prev.some((p) => p.id === target.id)) return prev;
+            return [...prev, target];
+          });
+          savePhotos([target]);
+          setToast(null);
+        },
+      });
+    },
+    [photos, showToast]
+  );
 
   const handleClearAll = useCallback(async () => {
+    flushPendingRevokes();
     setPhotos((prev) => {
       for (const p of prev) {
         if (p.url) URL.revokeObjectURL(p.url);
@@ -297,14 +403,15 @@ export function App() {
     setMonths(getDefaultMonths());
     await clearAllFromDB();
     showToast('Cleared all photos.');
-  }, [showToast]);
+  }, [flushPendingRevokes, showToast]);
 
   const handleDownloadPdf = useCallback(async () => {
     try {
       await downloadCalendarPdf(months, photosByMonth, settings, (label, progress) =>
         setExportStatus({ label, progress })
       );
-      showToast('2027 PDF calendar downloaded.');
+      const count = 12 + (settings.includeCover ? 1 : 0);
+      showToast(`Downloaded 2027 PDF · ${count} pages.`);
     } catch {
       showToast('Could not generate PDF. Please try again.');
     } finally {
@@ -317,7 +424,7 @@ export function App() {
       await downloadAllMonthsZip(months, photosByMonth, settings, (label, progress) =>
         setExportStatus({ label, progress })
       );
-      showToast('All 2027 digital PNG cards downloaded.');
+      showToast('Saved all 2027 PNG cards as a ZIP.');
     } catch {
       showToast('Could not generate ZIP archive.');
     } finally {
@@ -351,7 +458,10 @@ export function App() {
         monthsFilled={monthsFilled}
       />
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main
+        id="main-content"
+        className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8"
+      >
         {activeTab === 'curate' ? (
           <CurateView
             months={months}
@@ -359,8 +469,10 @@ export function App() {
             settings={settings}
             assignMode={assignMode}
             onAssignModeChange={setAssignMode}
+            onFormatChange={handleFormatChange}
             uploadStatus={uploadStatus}
             totalPhotos={photos.length}
+            monthsFilled={monthsFilled}
             onBatchUpload={(files) => ingestFiles(files)}
             onMonthUpload={(monthIndex, files) => ingestFiles(files, monthIndex)}
             onOpenMonthEditor={(monthIndex) => setEditingMonth(monthIndex)}
@@ -382,6 +494,7 @@ export function App() {
             settings={settings}
             onUpdateSettings={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
             onOpenMonthEditor={(monthIndex) => setEditingMonth(monthIndex)}
+            onInspectPage={(pageIndex) => setInspectPage(pageIndex)}
             onDownloadPdf={handleDownloadPdf}
             onDownloadZip={handleDownloadZip}
             onDownloadMonthPng={handleDownloadMonthPng}
@@ -394,7 +507,7 @@ export function App() {
         )}
       </main>
 
-      <footer className="border-t border-[#e5e2da]/70 py-5 px-4 text-center text-xs text-[#666058]">
+      <footer className="border-t border-[#e4e0d6]/75 py-5 px-4 text-center text-xs text-[#666058]">
         myCal 2027 · 100% private, browser-based photo calendar &amp; digital memory keeper
       </footer>
 
@@ -403,18 +516,34 @@ export function App() {
         open={editingMonth !== null}
         month={activeEditMonth}
         photos={editingMonth !== null ? photosByMonth[editingMonth] : []}
+        photoCountsByMonth={photoCountsByMonth}
         settings={settings}
         onClose={() => setEditingMonth(null)}
+        onNavigateMonth={(nextIdx) => setEditingMonth(nextIdx)}
         onAddPhotos={(monthIndex, files) => ingestFiles(files, monthIndex)}
         onUpdateMonth={handleUpdateMonth}
         onOpenCrop={(photo, slotAspect, slotLabel) =>
           setCropTarget({ photo, slotAspect, slotLabel })
         }
         onMovePhotoOrder={handleMovePhotoOrder}
+        onReorderPhoto={handleReorderPhoto}
         onMovePhotoToMonth={handleMovePhotoToMonth}
         onDeletePhoto={handleDeletePhoto}
         onDownloadMonthPng={handleDownloadMonthPng}
         isDownloadingPng={downloadingMonthPng}
+      />
+
+      {/* Full-size Page Preview Lightbox (with Phone Lock Screen mockup) */}
+      <PageLightboxModal
+        pageIndex={inspectPage}
+        months={months}
+        photosByMonth={photosByMonth}
+        settings={settings}
+        onChangePage={(idx) => setInspectPage(idx)}
+        onEditMonth={(monthIndex) => setEditingMonth(monthIndex)}
+        onDownloadMonthPng={handleDownloadMonthPng}
+        isDownloadingPng={downloadingMonthPng}
+        onClose={() => setInspectPage(null)}
       />
 
       {/* Interactive Crop Modal */}
@@ -437,14 +566,36 @@ export function App() {
         onClose={() => setConfirmClearOpen(false)}
       />
 
-      {/* Toast notification (polite live region, does not steal focus) */}
+      {/* Toast notification (polite live region, interactive when Undo is available) */}
       {toast && (
         <div
+          key={toast.id}
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#18181b] text-white text-xs sm:text-sm font-medium shadow-xl pointer-events-none max-w-[92vw] truncate"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pl-4 pr-2.5 py-2 rounded-full bg-[#18181b] text-white text-xs sm:text-sm font-medium shadow-2xl border border-white/10 flex items-center gap-2.5 max-w-[94vw] animate-toast-in"
         >
-          {toast}
+          <span className="truncate">{toast.message}</span>
+          {toast.onUndo && (
+            <button
+              type="button"
+              onClick={toast.onUndo}
+              className="px-2.5 py-1 rounded-full bg-white text-[#18181b] text-xs font-semibold hover:bg-stone-100 inline-flex items-center gap-1 shrink-0 transition-colors"
+            >
+              <Undo2 className="w-3 h-3" />
+              {toast.undoLabel ?? 'Undo'}
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => {
+              setToast(null);
+              flushPendingRevokes();
+            }}
+            className="w-6 h-6 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/15 shrink-0 transition-colors"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
     </div>

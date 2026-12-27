@@ -375,14 +375,14 @@ export async function renderCoverCanvas(
   const titleY = yearY + Math.round(titleSize * 1.45);
   ctx.font = `600 ${titleSize}px "DM Sans", system-ui, sans-serif`;
   ctx.fillStyle = theme.ink;
-  ctx.fillText(settings.title.trim() || `Our ${YEAR}`, format.width / 2, titleY);
+  ctx.fillText(truncateText(ctx, settings.title.trim() || `Our ${YEAR}`, innerW), format.width / 2, titleY);
 
   let headerBottomY = titleY;
   if (settings.subtitle.trim()) {
     const subY = titleY + Math.round(subtitleSize * 1.5);
     ctx.font = `italic 400 ${subtitleSize}px "Fraunces", Georgia, serif`;
     ctx.fillStyle = theme.muted;
-    ctx.fillText(settings.subtitle.trim(), format.width / 2, subY);
+    ctx.fillText(truncateText(ctx, settings.subtitle.trim(), innerW), format.width / 2, subY);
     headerBottomY = subY;
   }
 

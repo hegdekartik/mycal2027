@@ -13,7 +13,7 @@ interface CollageImageProps {
  * Renders a photo inside a positioned container using the exact same normalized
  * crop, zoom, pan, and rotation math used by the Canvas PDF/PNG exporter.
  */
-export const CollageImage: React.FC<CollageImageProps> = ({
+export const CollageImage: React.FC<CollageImageProps> = React.memo(({
   photo,
   useFullRes = false,
   className = '',
@@ -59,6 +59,7 @@ export const CollageImage: React.FC<CollageImageProps> = ({
           src={src}
           alt={alt ?? photo.fileName}
           draggable={false}
+          decoding="async"
           style={{
             position: 'absolute',
             left: `${geom.left}px`,
@@ -78,9 +79,12 @@ export const CollageImage: React.FC<CollageImageProps> = ({
           src={src}
           alt={alt ?? photo.fileName}
           draggable={false}
+          decoding="async"
           className="w-full h-full object-cover select-none pointer-events-none"
         />
       ) : null}
     </div>
   );
-};
+});
+
+CollageImage.displayName = 'CollageImage';

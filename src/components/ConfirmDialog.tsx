@@ -84,22 +84,22 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     >
       <div className="bg-white rounded-2xl border border-[#e5e2da] shadow-2xl p-6 text-[#18181b]">
         <div className="flex items-start justify-between gap-4">
-          <h1 id={titleId} className="text-lg font-semibold tracking-tight">
+          <h2 id={titleId} className="text-lg font-semibold tracking-tight">
             {title}
-          </h1>
+          </h2>
           <form method="dialog">
             <button
               type="submit"
               value="cancel"
               aria-label="Close dialog"
-              className="w-9 h-9 -mt-1.5 -mr-1.5 rounded-full flex items-center justify-center text-[#57534e] hover:bg-stone-100 hover:text-[#18181b] transition-colors"
+              className="w-10 h-10 -mt-2 -mr-2 rounded-full flex items-center justify-center text-[#524d47] hover:bg-stone-100 hover:text-[#18181b] transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
           </form>
         </div>
 
-        <p className="mt-2 text-sm leading-relaxed text-[#57534e]">{description}</p>
+        <p className="mt-2 text-sm leading-relaxed text-[#524d47]">{description}</p>
 
         <form method="dialog" className="mt-6 flex items-center justify-end gap-2.5">
           <button
