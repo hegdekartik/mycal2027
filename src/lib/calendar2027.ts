@@ -162,6 +162,7 @@ export const DEFAULT_SETTINGS: CalendarSettings = {
   includeCover: true,
   showWeekNumbers: false,
   showGapBorders: true,
+  backdropStyle: 'splash',
 };
 
 export interface CalendarCell {

@@ -1,13 +1,17 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
+  Brush,
   Download,
+  Droplets,
+  Leaf,
   FileText,
   FolderArchive,
   Maximize2,
   Pencil,
 } from 'lucide-react';
 import type {
+  BackdropStyle,
   CalendarSettings,
   MonthData,
   PageFormatId,
@@ -34,6 +38,8 @@ interface ExportViewProps {
   onDownloadZip: () => Promise<void>;
   onDownloadMonthPng: (monthIndex: number) => Promise<void>;
   onBackToCurate: () => void;
+  onLoadNature: () => void;
+  isLoadingNature: boolean;
   exportStatus: { label: string; progress: number } | null;
 }
 
@@ -107,6 +113,8 @@ export const ExportView: React.FC<ExportViewProps> = ({
   onDownloadZip,
   onDownloadMonthPng,
   onBackToCurate,
+  onLoadNature,
+  isLoadingNature,
   exportStatus,
 }) => {
   const [savingMonth, setSavingMonth] = useState<number | null>(null);
@@ -156,6 +164,17 @@ export const ExportView: React.FC<ExportViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {totalPhotos === 0 && (
+            <button
+              type="button"
+              disabled={busy || isLoadingNature}
+              onClick={onLoadNature}
+              className="min-h-11 px-4 rounded-xl border border-emerald-200 bg-emerald-50/80 text-sm font-medium text-emerald-900 hover:bg-emerald-100/80 transition-colors inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
+            >
+              <Leaf className="w-4 h-4 text-emerald-700 shrink-0" />
+              {isLoadingNature ? 'Painting…' : 'Try Nature 2027'}
+            </button>
+          )}
           <button
             type="button"
             disabled={busy}
@@ -238,6 +257,42 @@ export const ExportView: React.FC<ExportViewProps> = ({
                 </button>
               );
             })}
+          </div>
+
+          <div className="pt-2 space-y-1.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#666058]">
+              Color Wash
+            </p>
+            <div
+              role="group"
+              aria-label="Color wash backdrop style"
+              className="grid grid-cols-3 p-1 rounded-xl bg-stone-100 border border-[#e4e0d6] text-xs"
+            >
+              {([
+                { id: 'none', label: 'Clean' },
+                { id: 'splash', label: 'Splash' },
+                { id: 'brush', label: 'Brush' },
+              ] as Array<{ id: BackdropStyle; label: string }>).map((opt) => {
+                const active = settings.backdropStyle === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onUpdateSettings({ backdropStyle: opt.id })}
+                    className={`min-h-8 rounded-lg font-medium inline-flex items-center justify-center gap-1 transition-all ${
+                      active
+                        ? 'bg-[#18181b] text-white shadow-2xs'
+                        : 'text-[#524d47] hover:text-[#18181b]'
+                    }`}
+                  >
+                    {opt.id === 'brush' && <Brush className="w-3 h-3" />}
+                    {opt.id === 'splash' && <Droplets className="w-3 h-3" />}
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 

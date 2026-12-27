@@ -12,6 +12,8 @@ import {
 import { computePixelSlots, resolveLayout } from './collageLayouts';
 import { drawCroppedImageToCanvas, roundedRectPath } from './cropMath';
 import { loadImageFromBlob } from './smartCrop';
+import { getMonthPalette, hexToRgba } from './colorExtract';
+import type { BackdropStyle } from '../types';
 
 async function ensureFontsLoaded(): Promise<void> {
   if ('fonts' in document) {
@@ -30,6 +32,89 @@ async function ensureFontsLoaded(): Promise<void> {
       // Fallback fonts will still render cleanly
     }
   }
+}
+
+function drawBackdropArtwork(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  style: BackdropStyle,
+  palette: [string, string, string],
+  isDarkTheme: boolean,
+  isCover = false
+): void {
+  if (style === 'none') return;
+  const [primary, secondary, accent] = palette;
+
+  ctx.save();
+  if (style === 'splash') {
+    const drawBlob = (cx: number, cy: number, rx: number, ry: number, color: string, alpha: number) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(1, ry / rx);
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+      grad.addColorStop(0, hexToRgba(color, alpha));
+      grad.addColorStop(0.72, hexToRgba(color, alpha * 0.25));
+      grad.addColorStop(1, hexToRgba(color, 0));
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+
+    drawBlob(w * 0.14, h * (isCover ? 0.1 : 0.08), w * 0.78, h * 0.48, primary, isDarkTheme ? 0.34 : 0.28);
+    drawBlob(w * 0.88, h * (isCover ? 0.22 : 0.46), w * 0.72, h * 0.46, secondary, isDarkTheme ? 0.28 : 0.24);
+    drawBlob(w * 0.22, h * (isCover ? 0.86 : 0.82), w * 0.68, h * 0.42, accent, isDarkTheme ? 0.22 : 0.18);
+    ctx.restore();
+    return;
+  }
+
+  // Artisanal painterly brush strokes matching CalendarPagePreview SVG
+  const sx = w / 1000;
+  const sy = h / 1000;
+
+  ctx.fillStyle = hexToRgba(primary, isDarkTheme ? 0.26 : 0.2);
+  ctx.beginPath();
+  ctx.moveTo(-60 * sx, 110 * sy);
+  ctx.bezierCurveTo(180 * sx, 40 * sy, 420 * sx, 190 * sy, 740 * sx, 85 * sy);
+  ctx.bezierCurveTo(860 * sx, 45 * sy, 960 * sx, 70 * sy, 1060 * sx, 30 * sy);
+  ctx.lineTo(1060 * sx, 210 * sy);
+  ctx.bezierCurveTo(890 * sx, 250 * sy, 740 * sx, 190 * sy, 520 * sx, 260 * sy);
+  ctx.bezierCurveTo(290 * sx, 330 * sy, 110 * sx, 210 * sy, -60 * sx, 265 * sy);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = hexToRgba(secondary, isDarkTheme ? 0.2 : 0.16);
+  ctx.beginPath();
+  if (isCover) {
+    ctx.moveTo(-50 * sx, 280 * sy);
+    ctx.bezierCurveTo(170 * sx, 235 * sy, 360 * sx, 330 * sy, 630 * sx, 255 * sy);
+    ctx.bezierCurveTo(810 * sx, 205 * sy, 930 * sx, 260 * sy, 1050 * sx, 230 * sy);
+    ctx.lineTo(1050 * sx, 318 * sy);
+    ctx.bezierCurveTo(860 * sx, 355 * sy, 690 * sx, 290 * sy, 470 * sx, 350 * sy);
+    ctx.bezierCurveTo(260 * sx, 405 * sy, 110 * sx, 340 * sy, -50 * sx, 375 * sy);
+  } else {
+    ctx.moveTo(-40 * sx, 535 * sy);
+    ctx.bezierCurveTo(180 * sx, 485 * sy, 380 * sx, 570 * sy, 640 * sx, 508 * sy);
+    ctx.bezierCurveTo(820 * sx, 465 * sy, 930 * sx, 515 * sy, 1050 * sx, 485 * sy);
+    ctx.lineTo(1050 * sx, 615 * sy);
+    ctx.bezierCurveTo(870 * sx, 648 * sy, 700 * sx, 582 * sy, 480 * sx, 638 * sy);
+    ctx.bezierCurveTo(250 * sx, 692 * sy, 95 * sx, 620 * sy, -40 * sx, 652 * sy);
+  }
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = hexToRgba(accent, isDarkTheme ? 0.16 : 0.12);
+  ctx.beginPath();
+  ctx.moveTo(420 * sx, 905 * sy);
+  ctx.bezierCurveTo(600 * sx, 845 * sy, 790 * sx, 925 * sy, 1060 * sx, 850 * sy);
+  ctx.lineTo(1060 * sx, 955 * sy);
+  ctx.bezierCurveTo(850 * sx, 1005 * sy, 650 * sx, 935 * sy, 430 * sx, 980 * sy);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
 }
 
 export async function renderMonthCanvas(
@@ -52,9 +137,25 @@ export async function renderMonthCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Could not initialize canvas context.');
 
+  const isDarkTheme = settings.theme === 'midnight';
+  const palette = getMonthPalette(photos, theme);
+  const dynamicAccent =
+    settings.backdropStyle !== 'none' && photos.length > 0 ? palette[2] : theme.accent;
+
   // Background paper
   ctx.fillStyle = theme.pageBg;
   ctx.fillRect(0, 0, format.width, format.height);
+
+  // Photo-average Color Splash or Brush Stroke wash
+  drawBackdropArtwork(
+    ctx,
+    format.width,
+    format.height,
+    settings.backdropStyle,
+    palette,
+    isDarkTheme,
+    false
+  );
 
   const collage = getCollageContainerRect(format);
   const gapPx = settings.showGapBorders
@@ -106,6 +207,24 @@ export async function renderMonthCanvas(
     );
     ctx.restore();
   } else {
+    if (settings.backdropStyle !== 'none') {
+      ctx.save();
+      ctx.shadowColor = hexToRgba(palette[0], isDarkTheme ? 0.36 : 0.22);
+      ctx.shadowBlur = Math.round(format.width * 0.036);
+      ctx.shadowOffsetY = Math.round(format.width * 0.014);
+      roundedRectPath(
+        ctx,
+        collage.x,
+        collage.y,
+        collage.w,
+        collage.h,
+        Math.round(format.width * (isMobile ? 0.018 : 0.01))
+      );
+      ctx.fillStyle = hexToRgba(palette[0], 0.02);
+      ctx.fill();
+      ctx.restore();
+    }
+
     const slots = computePixelSlots(layout.rects, collage.w, collage.h, gapPx);
     const loadedImgs = await Promise.all(photos.map((p) => loadImageFromBlob(p.blob)));
 
@@ -154,7 +273,7 @@ export async function renderMonthCanvas(
     format.width * (isMobile ? 0.033 : isLandscape ? 0.018 : 0.027)
   );
   ctx.textAlign = 'right';
-  ctx.fillStyle = theme.accent;
+  ctx.fillStyle = dynamicAccent;
   ctx.font = `500 ${yearSize}px "DM Sans", system-ui, sans-serif`;
   ctx.fillText(String(YEAR), margin + calW, titleBaselineY - Math.round(titleFontSize * 0.06));
 
@@ -194,7 +313,7 @@ export async function renderMonthCanvas(
   ctx.lineTo(margin + calW, ruleY);
   ctx.stroke();
 
-  ctx.strokeStyle = theme.accent;
+  ctx.strokeStyle = dynamicAccent;
   ctx.lineWidth = Math.max(3, Math.round(format.width * 0.0022));
   ctx.beginPath();
   ctx.moveTo(margin, ruleY);
@@ -219,7 +338,7 @@ export async function renderMonthCanvas(
   grid.weekdays.forEach((wd, col) => {
     const weekdayNum = (col + settings.weekStart) % 7;
     const isWeekend = weekdayNum === 0 || weekdayNum === 6;
-    ctx.fillStyle = isWeekend ? theme.accent : theme.muted;
+    ctx.fillStyle = isWeekend ? dynamicAccent : theme.muted;
     const label = isMobile ? wd.slice(0, 1).toUpperCase() : wd.toUpperCase();
     ctx.fillText(label, gridLeft + col * colW + colW / 2, weekdayAreaTop);
   });
@@ -344,8 +463,21 @@ export async function renderCoverCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Could not initialize canvas context.');
 
+  const coverPhotos = photosByMonth.map((arr) => arr[0]).filter(Boolean);
+  const coverPalette = getMonthPalette(coverPhotos, theme);
+
   ctx.fillStyle = theme.pageBg;
   ctx.fillRect(0, 0, format.width, format.height);
+
+  drawBackdropArtwork(
+    ctx,
+    format.width,
+    format.height,
+    settings.backdropStyle,
+    coverPalette,
+    settings.theme === 'midnight',
+    true
+  );
 
   const margin = Math.round(format.width * 0.065);
   const innerW = format.width - margin * 2;

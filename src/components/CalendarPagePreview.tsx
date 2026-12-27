@@ -11,6 +11,7 @@ import {
   YEAR,
 } from '../lib/calendar2027';
 import { getSlotAspect, resolveLayout } from '../lib/collageLayouts';
+import { getMonthPalette, hexToRgba } from '../lib/colorExtract';
 import { CollageImage } from './CollageImage';
 
 interface CalendarPagePreviewProps {
@@ -21,6 +22,75 @@ interface CalendarPagePreviewProps {
   onPhotoClick?: (photo: PhotoItem, slotAspect: number, slotLabel: string) => void;
 }
 
+/**
+ * Shared atmospheric color wash layer (Instagram-style soft radial blobs OR artisanal
+ * painterly brush strokes) derived from the month's extracted photo palette.
+ */
+const BackdropArtwork: React.FC<{
+  style: CalendarSettings['backdropStyle'];
+  palette: [string, string, string];
+  isDarkTheme: boolean;
+  isCover?: boolean;
+}> = ({ style, palette, isDarkTheme, isCover = false }) => {
+  if (style === 'none') return null;
+
+  const [primary, secondary, accent] = palette;
+
+  if (style === 'splash') {
+    const a1 = isDarkTheme ? 0.34 : 0.28;
+    const a2 = isDarkTheme ? 0.28 : 0.24;
+    const a3 = isDarkTheme ? 0.22 : 0.18;
+
+    return (
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+        style={{
+          background: [
+            `radial-gradient(ellipse 78% 48% at 14% ${isCover ? '10%' : '8%'}, ${hexToRgba(primary, a1)} 0%, transparent 72%)`,
+            `radial-gradient(ellipse 72% 46% at 88% ${isCover ? '22%' : '46%'}, ${hexToRgba(secondary, a2)} 0%, transparent 72%)`,
+            `radial-gradient(ellipse 68% 42% at 22% ${isCover ? '86%' : '82%'}, ${hexToRgba(accent, a3)} 0%, transparent 70%)`,
+          ].join(', '),
+        }}
+      />
+    );
+  }
+
+  // Artisanal painterly brush strokes
+  const strokeA1 = isDarkTheme ? 0.26 : 0.2;
+  const strokeA2 = isDarkTheme ? 0.2 : 0.16;
+  const strokeA3 = isDarkTheme ? 0.16 : 0.12;
+
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 1000 1000"
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute inset-0 w-full h-full"
+    >
+      {/* Sweeping upper diagonal watercolor stroke behind collage top-left */}
+      <path
+        d="M -60 110 C 180 40, 420 190, 740 85 C 860 45, 960 70, 1060 30 L 1060 210 C 890 250, 740 190, 520 260 C 290 330, 110 210, -60 265 Z"
+        fill={hexToRgba(primary, strokeA1)}
+      />
+      {/* Organic mid brush swipe anchoring the month header zone */}
+      <path
+        d={
+          isCover
+            ? 'M -50 280 C 170 235, 360 330, 630 255 C 810 205, 930 260, 1050 230 L 1050 318 C 860 355, 690 290, 470 350 C 260 405, 110 340, -50 375 Z'
+            : 'M -40 535 C 180 485, 380 570, 640 508 C 820 465, 930 515, 1050 485 L 1050 615 C 870 648, 700 582, 480 638 C 250 692, 95 620, -40 652 Z'
+        }
+        fill={hexToRgba(secondary, strokeA2)}
+      />
+      {/* Delicate dry-brush accent dab along bottom corner */}
+      <path
+        d="M 420 905 C 600 845, 790 925, 1060 850 L 1060 955 C 850 1005, 650 935, 430 980 Z"
+        fill={hexToRgba(accent, strokeA3)}
+      />
+    </svg>
+  );
+};
+
 export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.memo(({
   month,
   photos,
@@ -30,6 +100,8 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
 }) => {
   const format = PAGE_FORMATS[settings.format];
   const theme = PAPER_THEMES[settings.theme];
+  const isDarkTheme = settings.theme === 'midnight';
+  const palette = getMonthPalette(photos, theme);
   const grid = getMonthGrid(month.monthIndex, settings.weekStart);
   const collageRect = getCollageContainerRect(format);
   const layout = resolveLayout(photos.length, month.layoutId, collageRect.aspect);
@@ -78,6 +150,13 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
         containerType: 'inline-size',
       }}
     >
+      {/* Photo-average Color Splash or Brush Stroke layer */}
+      <BackdropArtwork
+        style={settings.backdropStyle}
+        palette={palette}
+        isDarkTheme={isDarkTheme}
+      />
+
       <div
         className="absolute flex flex-col"
         style={{
@@ -95,6 +174,10 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
             borderRadius: settings.showGapBorders ? '1.6cqw' : '0px',
             backgroundColor: photos.length === 0 ? theme.emptySlotBg : 'transparent',
             border: photos.length === 0 ? `1px solid ${theme.rule}` : 'none',
+            boxShadow:
+              photos.length > 0 && settings.backdropStyle !== 'none'
+                ? `0 1.6cqw 3.4cqw ${hexToRgba(palette[0], isDarkTheme ? 0.35 : 0.22)}`
+                : undefined,
           }}
         >
           {photos.length === 0 || !layout ? (
@@ -201,7 +284,10 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
             </div>
             <span
               className="cal-num font-medium tracking-[0.12em] shrink-0 leading-none"
-              style={{ fontSize: yearSize, color: theme.accent }}
+              style={{
+                fontSize: yearSize,
+                color: settings.backdropStyle !== 'none' && photos.length > 0 ? palette[2] : theme.accent,
+              }}
             >
               {YEAR}
             </span>
@@ -236,7 +322,8 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
               style={{
                 width: isMobile ? '12%' : '8%',
                 height: '2px',
-                backgroundColor: theme.accent,
+                backgroundColor:
+                  settings.backdropStyle !== 'none' && photos.length > 0 ? palette[2] : theme.accent,
               }}
             />
           </div>
@@ -261,7 +348,11 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
                   className="font-medium uppercase text-center leading-none tracking-[0.14em]"
                   style={{
                     fontSize: weekdaySize,
-                    color: isWeekend ? theme.accent : theme.muted,
+                    color: isWeekend
+                      ? settings.backdropStyle !== 'none' && photos.length > 0
+                        ? palette[2]
+                        : theme.accent
+                      : theme.muted,
                   }}
                 >
                   {isMobile ? wd.slice(0, 1) : wd}
@@ -385,6 +476,9 @@ export const CoverPagePreview: React.FC<CoverPagePreviewProps> = React.memo(({
 }) => {
   const format = PAGE_FORMATS[settings.format];
   const theme = PAPER_THEMES[settings.theme];
+  const isDarkTheme = settings.theme === 'midnight';
+  const coverPhotos = photosByMonth.map((arr) => arr[0]).filter(Boolean);
+  const coverPalette = getMonthPalette(coverPhotos, theme);
   const isLandscape = format.width > format.height;
   const isMobile = format.id === 'mobile';
   const cols = isLandscape ? 6 : isMobile ? 3 : 4;
@@ -400,6 +494,13 @@ export const CoverPagePreview: React.FC<CoverPagePreviewProps> = React.memo(({
         containerType: 'inline-size',
       }}
     >
+      <BackdropArtwork
+        style={settings.backdropStyle}
+        palette={coverPalette}
+        isDarkTheme={isDarkTheme}
+        isCover
+      />
+
       <div className="absolute inset-[6.5%] flex flex-col">
         <div
           className="text-center shrink-0 min-w-0"

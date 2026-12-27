@@ -2,6 +2,7 @@ import smartcrop from 'smartcrop';
 import exifr from 'exifr';
 import type { CropState } from '../types';
 import { computeFaceFocalPoint, rotatePoint } from './cropMath';
+import { extractPaletteFromDrawable } from './colorExtract';
 
 interface NormalizedBox {
   x: number;
@@ -306,6 +307,7 @@ export async function processUploadedImage(file: File): Promise<{
   img: HTMLImageElement;
   exifMonth?: number;
   exifYear?: number;
+  palette: [string, string, string];
 }> {
   const exif = await extractExifDate(file);
 
@@ -369,6 +371,8 @@ export async function processUploadedImage(file: File): Promise<{
     thumbCtx.drawImage(mainCanvas, 0, 0, thumbW, thumbH);
   }
 
+  const palette = extractPaletteFromDrawable(thumbCtx ? thumbCanvas : mainCanvas);
+
   cleanup();
 
   const [blob, thumbBlob] = await Promise.all([
@@ -386,6 +390,7 @@ export async function processUploadedImage(file: File): Promise<{
     img,
     exifMonth: exif.month,
     exifYear: exif.year,
+    palette,
   };
 }
 

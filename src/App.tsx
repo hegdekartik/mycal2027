@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Undo2, X } from 'lucide-react';
-import type { CalendarSettings, CropState, MonthData, PageFormatId, PhotoItem } from './types';
+import type { BackdropStyle, CalendarSettings, CropState, MonthData, PageFormatId, PhotoItem } from './types';
 import {
   DEFAULT_SETTINGS,
   getCollageContainerRect,
@@ -10,6 +10,8 @@ import {
 } from './lib/calendar2027';
 import { getNextLayoutId } from './lib/collageLayouts';
 import { analyzeAutoCrop, processUploadedImage } from './lib/smartCrop';
+import { extractPaletteFromPhoto } from './lib/colorExtract';
+import { generateNatureCalendar, mergeNatureCaptions } from './lib/natureCollection';
 import {
   clearAllFromDB,
   deletePhotoFromDB,
@@ -64,7 +66,9 @@ export function App() {
     slotLabel: string;
   } | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [confirmNatureOpen, setConfirmNatureOpen] = useState(false);
   const [downloadingMonthPng, setDownloadingMonthPng] = useState(false);
+  const [isLoadingNature, setIsLoadingNature] = useState(false);
 
   const pendingRevokeRef = useRef<Array<{ url?: string; thumbUrl?: string }>>([]);
   const toastSeqRef = useRef(0);
@@ -117,6 +121,24 @@ export function App() {
         if (project.settings) setSettings({ ...DEFAULT_SETTINGS, ...project.settings });
       }
       setHydrated(true);
+
+      // Backfill color palettes lazily for any previously saved photos missing one
+      const missing = savedPhotos.filter((p) => !p.palette || p.palette.length !== 3);
+      if (missing.length > 0) {
+        Promise.all(
+          missing.map(async (p) => ({ id: p.id, palette: await extractPaletteFromPhoto(p) }))
+        ).then((results) => {
+          if (cancelled) return;
+          const map = new Map(results.map((r) => [r.id, r.palette]));
+          setPhotos((prev) => {
+            const next = prev.map((p) =>
+              map.has(p.id) ? { ...p, palette: map.get(p.id) } : p
+            );
+            savePhotos(next.filter((p) => map.has(p.id)));
+            return next;
+          });
+        });
+      }
     });
     return () => {
       cancelled = true;
@@ -220,6 +242,7 @@ export function App() {
             exifMonth: processed.exifMonth,
             exifYear: processed.exifYear,
             crop,
+            palette: processed.palette,
             createdAt: Date.now() + i,
           };
 
@@ -264,6 +287,43 @@ export function App() {
   const handleFormatChange = useCallback((format: PageFormatId) => {
     setSettings((prev) => ({ ...prev, format }));
   }, []);
+
+  const handleBackdropChange = useCallback((backdropStyle: BackdropStyle) => {
+    setSettings((prev) => ({ ...prev, backdropStyle }));
+  }, []);
+
+  const handleLoadNature = useCallback(async () => {
+    setIsLoadingNature(true);
+    try {
+      const { photos: naturePhotos, monthCaptions } = await generateNatureCalendar();
+      flushPendingRevokes();
+      setPhotos((prev) => {
+        for (const p of prev) {
+          if (p.url) URL.revokeObjectURL(p.url);
+          if (p.thumbUrl && p.thumbUrl !== p.url) URL.revokeObjectURL(p.thumbUrl);
+        }
+        return naturePhotos;
+      });
+      const nextMonths = mergeNatureCaptions(months, monthCaptions);
+      setMonths(nextMonths);
+      await clearAllFromDB();
+      await Promise.all([savePhotos(naturePhotos), saveProjectMeta(nextMonths, settings)]);
+      showToast('Loaded Nature 2027 collection · Replace any month with your own photos anytime.');
+    } catch {
+      showToast('Could not generate Nature preview. Please try again.');
+    } finally {
+      setIsLoadingNature(false);
+    }
+  }, [flushPendingRevokes, months, settings, showToast]);
+
+  const handleRequestLoadNature = useCallback(() => {
+    const hasPersonalPhotos = photos.some((p) => !p.isPreset);
+    if (hasPersonalPhotos) {
+      setConfirmNatureOpen(true);
+    } else {
+      handleLoadNature();
+    }
+  }, [photos, handleLoadNature]);
 
   const handleCycleLayout = useCallback(
     (monthIndex: number) => {
@@ -470,6 +530,9 @@ export function App() {
             assignMode={assignMode}
             onAssignModeChange={setAssignMode}
             onFormatChange={handleFormatChange}
+            onBackdropChange={handleBackdropChange}
+            onLoadNature={handleRequestLoadNature}
+            isLoadingNature={isLoadingNature}
             uploadStatus={uploadStatus}
             totalPhotos={photos.length}
             monthsFilled={monthsFilled}
@@ -502,6 +565,8 @@ export function App() {
               setActiveTab('curate');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
+            onLoadNature={handleRequestLoadNature}
+            isLoadingNature={isLoadingNature}
             exportStatus={exportStatus}
           />
         )}
@@ -553,6 +618,16 @@ export function App() {
         slotLabel={cropTarget?.slotLabel ?? ''}
         onSave={handleSaveCrop}
         onClose={() => setCropTarget(null)}
+      />
+
+      {/* Confirm replacing personal photos with Nature 2027 */}
+      <ConfirmDialog
+        open={confirmNatureOpen}
+        title="Replace photos with Nature 2027?"
+        description="This swaps your current photos for the 12 seasonal Nature 2027 illustrations. Your highlighted personal dates are kept."
+        confirmLabel="Load Nature 2027"
+        onConfirm={handleLoadNature}
+        onClose={() => setConfirmNatureOpen(false)}
       />
 
       {/* Destructive confirmation */}

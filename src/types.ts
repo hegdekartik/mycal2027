@@ -42,6 +42,12 @@ export interface PhotoItem {
   crop: CropState;
   /** Optional per-photo date added */
   createdAt: number;
+  /** Extracted dominant/average/accent hex palette for color splash & brush strokes */
+  palette?: [string, string, string];
+  /** True when photo comes from the built-in Nature collection */
+  isPreset?: boolean;
+  /** Identifier for built-in preset art */
+  presetId?: string;
 }
 
 export interface SpecialDate {
@@ -62,6 +68,7 @@ export interface MonthData {
 export type PaperThemeId = 'gallery' | 'linen' | 'midnight' | 'sage';
 export type PageFormatId = 'mobile' | 'digital' | 'portrait' | 'landscape';
 export type WeekStart = 0 | 1; // 0 = Sunday, 1 = Monday
+export type BackdropStyle = 'none' | 'splash' | 'brush';
 
 export interface CalendarSettings {
   title: string;
@@ -72,6 +79,7 @@ export interface CalendarSettings {
   includeCover: boolean;
   showWeekNumbers: boolean;
   showGapBorders: boolean;
+  backdropStyle: BackdropStyle;
 }
 
 export interface PersistedProject {
