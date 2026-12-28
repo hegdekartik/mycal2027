@@ -130,9 +130,12 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
     : 0;
   const gapPx = settings.showGapBorders ? 3 : 0;
 
+  const specialDates = [...month.specialDates]
+    .filter((sd) => sd.label.trim().length > 0)
+    .sort((a, b) => a.day - b.day);
   const specialMap = new Map<number, string>();
-  for (const sd of month.specialDates) {
-    specialMap.set(sd.day, sd.label);
+  for (const sd of specialDates) {
+    specialMap.set(sd.day, sd.label.trim());
   }
 
   // Responsive container-query typography tuned for effortless legibility
@@ -161,7 +164,7 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
     : grid.weeks.length === 6
     ? '2.9cqw'
     : '3.2cqw';
-  const noteSize = isMobile ? '1.6cqw' : isLandscape4x5 ? '0.9cqw' : isLandscape ? '1.0cqw' : '1.3cqw';
+  const legendSize = isMobile ? '2.35cqw' : isLandscape4x5 ? '1.15cqw' : isLandscape ? '1.3cqw' : '1.65cqw';
 
   return (
     <div
@@ -425,57 +428,43 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
                   return (
                     <div
                       key={colIdx}
-                      className="min-w-0 h-full flex flex-col items-center justify-center px-[0.3cqw] py-[0.5cqw] overflow-hidden"
+                      className="min-w-0 h-full flex items-center justify-center px-[0.3cqw] py-[0.5cqw]"
                     >
                       {cell.day !== null && (
-                        <>
-                          <span
-                            className="cal-num leading-none inline-flex items-center justify-center shrink-0"
-                            style={{
-                              fontSize: daySize,
-                              fontWeight: special ? 600 : 400,
-                              color: special
-                                ? theme.pageBg
-                                : cell.isWeekend
-                                ? theme.weekend
-                                : theme.ink,
-                              backgroundColor: special ? theme.accent : 'transparent',
-                              minWidth: special
-                                ? isMobile
-                                  ? '5.9cqw'
-                                  : isLandscape4x5
-                                  ? '3.3cqw'
-                                  : isLandscape
-                                  ? '3.6cqw'
-                                  : '4.4cqw'
-                                : undefined,
-                              height: special
-                                ? isMobile
-                                  ? '5.9cqw'
-                                  : isLandscape4x5
-                                  ? '3.3cqw'
-                                  : isLandscape
-                                  ? '3.6cqw'
-                                  : '4.4cqw'
-                                : undefined,
-                              borderRadius: special ? '9999px' : undefined,
-                            }}
-                          >
-                            {cell.day}
-                          </span>
-                          {special && (
-                            <p
-                              className="max-w-full truncate whitespace-nowrap leading-[1.05] text-center font-medium"
-                              style={{
-                                fontSize: isMobile ? '1.5cqw' : noteSize,
-                                color: theme.accent,
-                                marginTop: isMobile ? '0.45cqw' : '0.3cqw',
-                              }}
-                            >
-                              {special}
-                            </p>
-                          )}
-                        </>
+                        <span
+                          className="cal-num leading-none inline-flex items-center justify-center shrink-0"
+                          style={{
+                            fontSize: daySize,
+                            fontWeight: special ? 600 : 400,
+                            color: special
+                              ? theme.pageBg
+                              : cell.isWeekend
+                              ? theme.weekend
+                              : theme.ink,
+                            backgroundColor: special ? theme.accent : 'transparent',
+                            minWidth: special
+                              ? isMobile
+                                ? '5.9cqw'
+                                : isLandscape4x5
+                                ? '3.3cqw'
+                                : isLandscape
+                                ? '3.6cqw'
+                                : '4.4cqw'
+                              : undefined,
+                            height: special
+                              ? isMobile
+                                ? '5.9cqw'
+                                : isLandscape4x5
+                                ? '3.3cqw'
+                                : isLandscape
+                                ? '3.6cqw'
+                                : '4.4cqw'
+                              : undefined,
+                            borderRadius: special ? '9999px' : undefined,
+                          }}
+                        >
+                          {cell.day}
+                        </span>
                       )}
                     </div>
                   );
@@ -483,6 +472,46 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
               </div>
             ))}
           </div>
+
+          {/* Highlighted dates legend */}
+          {specialDates.length > 0 && (
+            <div
+              className="shrink-0 flex flex-wrap items-baseline"
+              style={{
+                paddingTop: isMobile ? '2.4cqw' : isLandscape ? '1.1cqw' : '1.5cqw',
+                columnGap: isMobile ? '3.2cqw' : isLandscape ? '1.6cqw' : '2.2cqw',
+                rowGap: isMobile ? '1.1cqw' : isLandscape ? '0.5cqw' : '0.7cqw',
+              }}
+            >
+              {specialDates.map((sd) => (
+                <span
+                  key={sd.day}
+                  className="inline-flex items-center leading-[1.25] min-w-0"
+                  style={{ fontSize: legendSize }}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="rounded-full shrink-0"
+                    style={{
+                      width: '0.55em',
+                      height: '0.55em',
+                      marginRight: '0.45em',
+                      backgroundColor: theme.accent,
+                    }}
+                  />
+                  <span className="cal-num font-semibold shrink-0" style={{ color: theme.accent }}>
+                    {sd.day}:
+                  </span>
+                  <span
+                    className="font-normal"
+                    style={{ color: theme.ink, marginLeft: '0.32em' }}
+                  >
+                    {sd.label.trim()}
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

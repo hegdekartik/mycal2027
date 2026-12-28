@@ -337,10 +337,76 @@ export async function renderMonthCanvas(
     ctx.fillText(label, gridLeft + col * colW + colW / 2, weekdayAreaTop);
   });
 
-  // Dates grid
+  // Dates grid (reserve space below if highlighted dates legend is present)
+  const specialDates = [...month.specialDates]
+    .filter((sd) => sd.label.trim().length > 0)
+    .sort((a, b) => a.day - b.day);
+  const specialMap = new Map<number, string>();
+  for (const sd of specialDates) {
+    specialMap.set(sd.day, sd.label.trim());
+  }
+
+  const legendFontSize = Math.round(
+    format.width * (isMobile ? 0.0235 : isLandscape4x5 ? 0.0115 : isLandscape ? 0.013 : 0.0165)
+  );
+  const legendPadTop = Math.round(
+    format.width * (isMobile ? 0.024 : isLandscape ? 0.011 : 0.015)
+  );
+  const legendColGap = Math.round(
+    format.width * (isMobile ? 0.032 : isLandscape ? 0.016 : 0.022)
+  );
+  const legendRowGap = Math.round(
+    format.width * (isMobile ? 0.011 : isLandscape ? 0.005 : 0.007)
+  );
+  const legendLineH = Math.round(legendFontSize * 1.25);
+  const dotSize = Math.round(legendFontSize * 0.55);
+  const dotGap = Math.round(legendFontSize * 0.45);
+  const labelGap = Math.round(legendFontSize * 0.32);
+
+  type LegendItemLayout = {
+    dayText: string;
+    labelText: string;
+    dayW: number;
+    labelW: number;
+    totalW: number;
+  };
+  const legendLines: LegendItemLayout[][] = [];
+
+  if (specialDates.length > 0) {
+    let currentLine: LegendItemLayout[] = [];
+    let currentX = 0;
+
+    for (const sd of specialDates) {
+      const dayText = `${sd.day}:`;
+      const labelText = sd.label.trim();
+      ctx.font = `600 ${legendFontSize}px "DM Sans", system-ui, sans-serif`;
+      const dayW = ctx.measureText(dayText).width;
+      ctx.font = `400 ${legendFontSize}px "DM Sans", system-ui, sans-serif`;
+      const labelW = ctx.measureText(labelText).width;
+      const totalW = dotSize + dotGap + dayW + labelGap + labelW;
+
+      if (currentLine.length > 0 && currentX + legendColGap + totalW > calW) {
+        legendLines.push(currentLine);
+        currentLine = [{ dayText, labelText, dayW, labelW, totalW }];
+        currentX = totalW;
+      } else {
+        currentX = currentLine.length > 0 ? currentX + legendColGap + totalW : totalW;
+        currentLine.push({ dayText, labelText, dayW, labelW, totalW });
+      }
+    }
+    if (currentLine.length > 0) legendLines.push(currentLine);
+  }
+
+  const legendBlockH =
+    legendLines.length > 0
+      ? legendPadTop +
+        legendLines.length * legendLineH +
+        (legendLines.length - 1) * legendRowGap
+      : 0;
+
   const rowsTop =
     weekdayAreaTop + Math.round(format.width * (isMobile ? 0.032 : isLandscape ? 0.018 : 0.022));
-  const rowsH = calBottom - rowsTop;
+  const rowsH = Math.max(100, calBottom - legendBlockH - rowsTop);
   const rowCount = grid.weeks.length;
   const rowH = rowsH / rowCount;
   const dayFontSize = Math.round(
@@ -361,11 +427,6 @@ export async function renderMonthCanvas(
         ? 0.029
         : 0.032)
   );
-
-  const specialMap = new Map<number, string>();
-  for (const sd of month.specialDates) {
-    specialMap.set(sd.day, sd.label);
-  }
 
   grid.weeks.forEach((week, rowIdx) => {
     const rowY = rowsTop + rowIdx * rowH;
@@ -411,8 +472,7 @@ export async function renderMonthCanvas(
 
       if (specialLabel) {
         const badgeR = Math.round(dayFontSize * 0.78);
-        const hasNoteRoom = rowH >= badgeR * 2.65;
-        const badgeY = hasNoteRoom ? rowY + rowH * 0.4 : rowY + rowH * 0.5;
+        const badgeY = rowY + rowH * 0.5;
 
         ctx.fillStyle = theme.accent;
         ctx.beginPath();
@@ -422,19 +482,6 @@ export async function renderMonthCanvas(
         ctx.fillStyle = theme.pageBg;
         ctx.font = `600 ${dayFontSize}px "DM Sans", system-ui, sans-serif`;
         ctx.fillText(String(cell.day), cellCenterX, badgeY + Math.round(dayFontSize * 0.03));
-
-        if (hasNoteRoom) {
-          const noteSize = Math.round(
-            format.width * (isMobile ? 0.015 : isLandscape4x5 ? 0.009 : isLandscape ? 0.01 : 0.013)
-          );
-          ctx.font = `500 ${noteSize}px "DM Sans", system-ui, sans-serif`;
-          ctx.fillStyle = theme.accent;
-          ctx.fillText(
-            truncateText(ctx, specialLabel, colW * 0.92),
-            cellCenterX,
-            badgeY + badgeR + Math.round(noteSize * 0.9)
-          );
-        }
       } else {
         ctx.fillStyle = cell.isWeekend ? theme.weekend : theme.ink;
         ctx.font = `400 ${dayFontSize}px "DM Sans", system-ui, sans-serif`;
@@ -442,6 +489,39 @@ export async function renderMonthCanvas(
       }
     });
   });
+
+  // Render highlighted dates legend cleanly below the calendar grid
+  if (legendLines.length > 0) {
+    let lineY = rowsTop + rowsH + legendPadTop + legendLineH * 0.5;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    for (const line of legendLines) {
+      let cursorX = calLeft;
+      for (const item of line) {
+        ctx.fillStyle = theme.accent;
+        ctx.beginPath();
+        ctx.arc(cursorX + dotSize / 2, lineY, dotSize / 2, 0, Math.PI * 2);
+        ctx.fill();
+        cursorX += dotSize + dotGap;
+
+        ctx.font = `600 ${legendFontSize}px "DM Sans", system-ui, sans-serif`;
+        ctx.fillStyle = theme.accent;
+        ctx.fillText(item.dayText, cursorX, lineY);
+        cursorX += item.dayW + labelGap;
+
+        ctx.font = `400 ${legendFontSize}px "DM Sans", system-ui, sans-serif`;
+        ctx.fillStyle = theme.ink;
+        ctx.fillText(
+          truncateText(ctx, item.labelText, Math.max(40, calLeft + calW - cursorX)),
+          cursorX,
+          lineY
+        );
+        cursorX += item.labelW + legendColGap;
+      }
+      lineY += legendLineH + legendRowGap;
+    }
+  }
 
   return canvas;
 }
