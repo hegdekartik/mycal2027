@@ -3,6 +3,7 @@ import { Crop } from 'lucide-react';
 import type { CalendarSettings, MonthData, PhotoItem } from '../types';
 import {
   getCollageContainerRect,
+  getLandscapeCalendarRect,
   getMonthGrid,
   MONTH_NAMES,
   MONTH_SHORT,
@@ -108,11 +109,19 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
 
   const isLandscape = format.id === 'landscape';
   const isMobile = format.id === 'mobile';
+  const landscapeCalRect = isLandscape ? getLandscapeCalendarRect(format) : null;
 
   const marginPctX = (collageRect.x / format.width) * 100;
   const marginPctY = (collageRect.y / format.height) * 100;
-  const bottomMarginPctY = marginPctY * (isMobile ? 1.85 : isLandscape ? 1.45 : 1.6);
+  const bottomMarginPctY = isLandscape
+    ? marginPctY
+    : marginPctY * (isMobile ? 1.85 : 1.6);
+  const innerWidthPx = format.width - collageRect.x * 2;
+  const collageWidthPct = (collageRect.w / innerWidthPx) * 100;
   const collageHeightPct = format.collageHeightRatio * 100;
+  const landscapeGapCqw = landscapeCalRect
+    ? (landscapeCalRect.gap / format.width) * 100
+    : 0;
   const gapPx = settings.showGapBorders ? 3 : 0;
 
   const specialMap = new Map<number, string>();
@@ -120,25 +129,27 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
     specialMap.set(sd.day, sd.label);
   }
 
-  // Responsive container-query typography tuned for effortless mobile legibility
+  // Responsive container-query typography tuned for effortless legibility
   const titleSize = isMobile
     ? '8.4cqw'
     : isLandscape
-    ? '4.4cqw'
+    ? '5.4cqw'
     : '6.6cqw';
-  const yearSize = isMobile ? '3.3cqw' : isLandscape ? '1.8cqw' : '2.7cqw';
-  const captionSize = isMobile ? '2.8cqw' : isLandscape ? '1.55cqw' : '2.2cqw';
-  const weekdaySize = isMobile ? '2.3cqw' : isLandscape ? '1.2cqw' : '1.9cqw';
+  const yearSize = isMobile ? '3.3cqw' : isLandscape ? '2.2cqw' : '2.7cqw';
+  const captionSize = isMobile ? '2.8cqw' : isLandscape ? '1.85cqw' : '2.2cqw';
+  const weekdaySize = isMobile ? '2.3cqw' : isLandscape ? '1.45cqw' : '1.9cqw';
   const daySize = isMobile
     ? grid.weeks.length === 6
       ? '3.9cqw'
       : '4.2cqw'
     : isLandscape
-    ? '1.85cqw'
+    ? grid.weeks.length === 6
+      ? '2.35cqw'
+      : '2.55cqw'
     : grid.weeks.length === 6
     ? '2.9cqw'
     : '3.2cqw';
-  const noteSize = isMobile ? '1.6cqw' : isLandscape ? '0.92cqw' : '1.3cqw';
+  const noteSize = isMobile ? '1.6cqw' : isLandscape ? '1.0cqw' : '1.3cqw';
 
   return (
     <div
@@ -158,19 +169,21 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
       />
 
       <div
-        className="absolute flex flex-col"
+        className={`absolute flex ${isLandscape ? 'flex-row items-stretch' : 'flex-col'}`}
         style={{
           left: `${marginPctX}%`,
           right: `${marginPctX}%`,
           top: `${marginPctY}%`,
           bottom: `${bottomMarginPctY}%`,
+          gap: isLandscape ? `${landscapeGapCqw}cqw` : undefined,
         }}
       >
         {/* Collage zone */}
         <div
-          className="relative w-full shrink-0 overflow-hidden"
+          className="relative shrink-0 overflow-hidden"
           style={{
-            height: `${collageHeightPct}%`,
+            width: isLandscape ? `${collageWidthPct}%` : '100%',
+            height: isLandscape ? '100%' : `${collageHeightPct}%`,
             borderRadius: settings.showGapBorders ? '1.6cqw' : '0px',
             backgroundColor: photos.length === 0 ? theme.emptySlotBg : 'transparent',
             border: photos.length === 0 ? `1px solid ${theme.rule}` : 'none',
@@ -181,11 +194,11 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
           }}
         >
           {photos.length === 0 || !layout ? (
-            <div className="w-full h-full flex flex-col items-center justify-center">
+            <div className="w-full h-full flex flex-col items-center justify-center px-[2cqw] text-center">
               <span
                 className="font-serif font-normal leading-none tracking-[-0.03em]"
                 style={{
-                  fontSize: isMobile ? '22cqw' : isLandscape ? '12cqw' : '16cqw',
+                  fontSize: isMobile ? '22cqw' : isLandscape ? '11.5cqw' : '16cqw',
                   color: theme.subtle,
                   opacity: 0.65,
                 }}
@@ -195,7 +208,7 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
               <span
                 className="mt-[1.2cqw] font-medium uppercase tracking-[0.22em]"
                 style={{
-                  fontSize: isMobile ? '2.8cqw' : isLandscape ? '1.9cqw' : '2.3cqw',
+                  fontSize: isMobile ? '2.8cqw' : isLandscape ? '1.65cqw' : '2.3cqw',
                   color: theme.muted,
                 }}
               >
@@ -261,8 +274,8 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
 
         {/* Calendar zone */}
         <div
-          className="flex-1 flex flex-col min-h-0 overflow-hidden"
-          style={{ paddingTop: isMobile ? '4.8cqw' : isLandscape ? '2.1cqw' : '3.2cqw' }}
+          className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden"
+          style={{ paddingTop: isMobile ? '4.8cqw' : isLandscape ? '1.2cqw' : '3.2cqw' }}
         >
           {/* Month Title Row */}
           <div className="flex items-baseline justify-between gap-2 shrink-0">
@@ -273,14 +286,6 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
               >
                 {grid.name}
               </span>
-              {isLandscape && month.caption.trim() && (
-                <span
-                  className="font-serif font-normal italic truncate"
-                  style={{ fontSize: captionSize, color: theme.muted }}
-                >
-                  {month.caption.trim()}
-                </span>
-              )}
             </div>
             <span
               className="cal-num font-medium tracking-[0.12em] shrink-0 leading-none"
@@ -293,14 +298,14 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
             </span>
           </div>
 
-          {/* Caption on its own delicate line for vertical mobile/portrait formats */}
-          {!isLandscape && month.caption.trim() && (
+          {/* Caption on its own delicate line */}
+          {month.caption.trim() && (
             <p
               className="font-serif font-normal italic truncate shrink-0 leading-tight"
               style={{
                 fontSize: captionSize,
                 color: theme.muted,
-                marginTop: '0.9cqw',
+                marginTop: isLandscape ? '0.7cqw' : '0.9cqw',
               }}
             >
               {month.caption.trim()}
@@ -313,8 +318,8 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
             style={{
               height: '1px',
               backgroundColor: theme.rule,
-              marginTop: isMobile ? '2.4cqw' : isLandscape ? '1cqw' : '1.6cqw',
-              marginBottom: isMobile ? '3cqw' : isLandscape ? '1.1cqw' : '1.8cqw',
+              marginTop: isMobile ? '2.4cqw' : isLandscape ? '1.5cqw' : '1.6cqw',
+              marginBottom: isMobile ? '3cqw' : isLandscape ? '1.8cqw' : '1.8cqw',
             }}
           >
             <div
@@ -335,7 +340,7 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
               gridTemplateColumns: settings.showWeekNumbers
                 ? '0.46fr repeat(7, 1fr)'
                 : 'repeat(7, 1fr)',
-              marginBottom: isMobile ? '1.6cqw' : isLandscape ? '0.6cqw' : '1cqw',
+              marginBottom: isMobile ? '1.6cqw' : isLandscape ? '1cqw' : '1cqw',
             }}
           >
             {settings.showWeekNumbers && <span />}
@@ -389,7 +394,7 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
                   <span
                     className="cal-num font-medium leading-none text-left"
                     style={{
-                      fontSize: isMobile ? '1.75cqw' : isLandscape ? '0.95cqw' : '1.35cqw',
+                      fontSize: isMobile ? '1.75cqw' : isLandscape ? '1.05cqw' : '1.35cqw',
                       color: theme.subtle,
                     }}
                   >
@@ -420,14 +425,14 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
                                 ? isMobile
                                   ? '5.9cqw'
                                   : isLandscape
-                                  ? '3cqw'
+                                  ? '3.7cqw'
                                   : '4.4cqw'
                                 : undefined,
                               height: special
                                 ? isMobile
                                   ? '5.9cqw'
                                   : isLandscape
-                                  ? '3cqw'
+                                  ? '3.7cqw'
                                   : '4.4cqw'
                                 : undefined,
                               borderRadius: special ? '9999px' : undefined,
@@ -510,16 +515,7 @@ export const CoverPagePreview: React.FC<CoverPagePreviewProps> = React.memo(({
           }}
         >
           <p
-            className="font-semibold uppercase tracking-[0.26em]"
-            style={{
-              fontSize: isMobile ? '2.2cqw' : '1.5cqw',
-              color: theme.accent,
-            }}
-          >
-            Annual Photo Calendar
-          </p>
-          <p
-            className="font-serif font-bold leading-[0.94] tracking-[-0.03em] mt-[1.2cqw]"
+            className="font-serif font-bold leading-[0.94] tracking-[-0.03em]"
             style={{
               fontSize: isMobile ? '22cqw' : isLandscape ? '10.5cqw' : '14cqw',
               color: theme.ink,

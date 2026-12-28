@@ -146,6 +146,19 @@ const CURATED_LAYOUTS: Record<number, CollageLayoutDef[]> = {
       ],
     },
     {
+      id: 'grid-6-tall',
+      label: '2 × 3 Grid',
+      count: 6,
+      rects: [
+        { x: 0, y: 0, w: 0.5, h: 1 / 3 },
+        { x: 0.5, y: 0, w: 0.5, h: 1 / 3 },
+        { x: 0, y: 1 / 3, w: 0.5, h: 1 / 3 },
+        { x: 0.5, y: 1 / 3, w: 0.5, h: 1 / 3 },
+        { x: 0, y: 2 / 3, w: 0.5, h: 1 / 3 },
+        { x: 0.5, y: 2 / 3, w: 0.5, h: 1 / 3 },
+      ],
+    },
+    {
       id: 'mosaic-6',
       label: 'Hero + 5',
       count: 6,
@@ -214,6 +227,14 @@ export function getLayoutsForCount(count: number, containerAspect = 1.6): Collag
   ];
 }
 
+const TALL_DEFAULT_LAYOUT: Record<number, string> = {
+  2: 'split-h',
+  3: 'top-heavy-3',
+  4: 'grid-4',
+  5: 'bento-5',
+  6: 'grid-6-tall',
+};
+
 export function resolveLayout(
   count: number,
   layoutId: string | undefined,
@@ -222,7 +243,13 @@ export function resolveLayout(
   if (count <= 0) return null;
   const options = getLayoutsForCount(count, containerAspect);
   const match = layoutId ? options.find((o) => o.id === layoutId) : undefined;
-  return match ?? options[0];
+  if (match) return match;
+  if (containerAspect < 0.75) {
+    const preferredId = TALL_DEFAULT_LAYOUT[count];
+    const tallMatch = preferredId ? options.find((o) => o.id === preferredId) : undefined;
+    if (tallMatch) return tallMatch;
+  }
+  return options[0];
 }
 
 export function getNextLayoutId(

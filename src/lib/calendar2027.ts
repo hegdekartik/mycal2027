@@ -149,7 +149,7 @@ export const PAGE_FORMATS: Record<PageFormatSpec['id'], PageFormatSpec> = {
     pdfHeightMm: 210,
     cssAspect: '297 / 210',
     marginRatio: 0.044,
-    collageHeightRatio: 0.51,
+    collageHeightRatio: 1,
   },
 };
 
@@ -256,9 +256,35 @@ export function getCollageContainerRect(format: PageFormatSpec): {
   const margin = Math.round(Math.min(format.width, format.height) * format.marginRatio);
   const x = margin;
   const y = margin;
+  if (format.id === 'landscape') {
+    const h = format.height - margin * 2;
+    const w = Math.round((h * 9) / 16);
+    return { x, y, w, h, aspect: w / h };
+  }
   const w = format.width - margin * 2;
   const h = Math.round((format.height - margin * 2) * format.collageHeightRatio);
   return { x, y, w, h, aspect: w / h };
+}
+
+/**
+ * Returns the right-hand calendar column geometry for side-by-side landscape pages.
+ * Shared between live DOM preview and Canvas high-res export.
+ */
+export function getLandscapeCalendarRect(format: PageFormatSpec): {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  gap: number;
+} {
+  const collage = getCollageContainerRect(format);
+  const margin = collage.x;
+  const gap = Math.round(Math.min(format.width, format.height) * 0.05);
+  const x = collage.x + collage.w + gap;
+  const y = collage.y;
+  const w = Math.max(1, format.width - margin - x);
+  const h = collage.h;
+  return { x, y, w, h, gap };
 }
 
 export function getDefaultMonths() {

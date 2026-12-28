@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import type { CalendarSettings, MonthData, PhotoItem } from '../types';
 import {
   getCollageContainerRect,
+  getLandscapeCalendarRect,
   getMonthGrid,
   MONTH_SHORT,
   PAGE_FORMATS,
@@ -188,7 +189,7 @@ export async function renderMonthCanvas(
     ctx.globalAlpha = 0.65;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const bigNumSize = Math.round(format.width * (isMobile ? 0.22 : isLandscape ? 0.12 : 0.16));
+    const bigNumSize = Math.round(format.width * (isMobile ? 0.22 : isLandscape ? 0.115 : 0.16));
     ctx.font = `400 ${bigNumSize}px "Fraunces", Georgia, serif`;
     ctx.fillText(
       String(month.monthIndex + 1).padStart(2, '0'),
@@ -198,12 +199,12 @@ export async function renderMonthCanvas(
     ctx.globalAlpha = 1;
 
     ctx.fillStyle = theme.muted;
-    const subSize = Math.round(format.width * (isMobile ? 0.028 : isLandscape ? 0.018 : 0.023));
+    const subSize = Math.round(format.width * (isMobile ? 0.028 : isLandscape ? 0.0165 : 0.023));
     ctx.font = `500 ${subSize}px "DM Sans", system-ui, sans-serif`;
     ctx.fillText(
       `${grid.name.toUpperCase()}  ${YEAR}`,
       collage.x + collage.w / 2,
-      collage.y + collage.h * 0.6
+      collage.y + collage.h * (isLandscape ? 0.545 : 0.6)
     );
     ctx.restore();
   } else {
@@ -247,91 +248,81 @@ export async function renderMonthCanvas(
     });
   }
 
-  // Calendar area below collage
-  const margin = collage.x;
-  const bottomMargin = Math.round(
-    margin * (isMobile ? 1.85 : isLandscape ? 1.45 : 1.6)
-  );
-  const calTop =
-    collage.y + collage.h + Math.round(format.width * (isMobile ? 0.048 : isLandscape ? 0.022 : 0.032));
+  // Calendar area (right side for landscape, below collage otherwise)
+  const landscapeCal = isLandscape ? getLandscapeCalendarRect(format) : null;
+  const calLeft = landscapeCal ? landscapeCal.x : collage.x;
+  const calW = landscapeCal ? landscapeCal.w : collage.w;
+  const bottomMargin = isLandscape
+    ? collage.y
+    : Math.round(collage.x * (isMobile ? 1.85 : 1.6));
+  const calTop = landscapeCal
+    ? landscapeCal.y + Math.round(format.width * 0.012)
+    : collage.y + collage.h + Math.round(format.width * (isMobile ? 0.048 : 0.032));
   const calBottom = format.height - bottomMargin;
-  const calW = collage.w;
 
   // Month title row
   const titleFontSize = Math.round(
-    format.width * (isMobile ? 0.084 : isLandscape ? 0.044 : 0.066)
+    format.width * (isMobile ? 0.084 : isLandscape ? 0.054 : 0.066)
   );
   ctx.fillStyle = theme.ink;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.font = `700 ${titleFontSize}px "Fraunces", Georgia, serif`;
   const titleBaselineY = calTop + Math.round(titleFontSize * 0.85);
-  ctx.fillText(grid.name, margin, titleBaselineY);
+  ctx.fillText(grid.name, calLeft, titleBaselineY);
 
   // Year label right-aligned
   const yearSize = Math.round(
-    format.width * (isMobile ? 0.033 : isLandscape ? 0.018 : 0.027)
+    format.width * (isMobile ? 0.033 : isLandscape ? 0.022 : 0.027)
   );
   ctx.textAlign = 'right';
   ctx.fillStyle = dynamicAccent;
   ctx.font = `500 ${yearSize}px "DM Sans", system-ui, sans-serif`;
-  ctx.fillText(String(YEAR), margin + calW, titleBaselineY - Math.round(titleFontSize * 0.06));
+  ctx.fillText(String(YEAR), calLeft + calW, titleBaselineY - Math.round(titleFontSize * 0.06));
 
   // Optional caption
   let headerBottomY = titleBaselineY;
   if (month.caption.trim()) {
     const capSize = Math.round(
-      format.width * (isMobile ? 0.028 : isLandscape ? 0.0155 : 0.022)
+      format.width * (isMobile ? 0.028 : isLandscape ? 0.0185 : 0.022)
     );
     ctx.font = `italic 400 ${capSize}px "Fraunces", Georgia, serif`;
     ctx.fillStyle = theme.muted;
     ctx.textAlign = 'left';
-    if (isLandscape) {
-      const titleMetrics = ctx.measureText(grid.name);
-      const maxCapW = calW - titleMetrics.width - yearSize * 4.5;
-      if (maxCapW > 180) {
-        ctx.fillText(
-          truncateText(ctx, month.caption.trim(), maxCapW),
-          margin + titleMetrics.width + Math.round(titleFontSize * 0.4),
-          titleBaselineY - Math.round(titleFontSize * 0.06)
-        );
-      }
-    } else {
-      const capY = titleBaselineY + Math.round(capSize * 1.45);
-      ctx.fillText(truncateText(ctx, month.caption.trim(), calW), margin, capY);
-      headerBottomY = capY;
-    }
+    const capY = titleBaselineY + Math.round(capSize * 1.4);
+    ctx.fillText(truncateText(ctx, month.caption.trim(), calW), calLeft, capY);
+    headerBottomY = capY;
   }
 
   // Hairline rule + accent bar
   const ruleY =
-    headerBottomY + Math.round(format.width * (isMobile ? 0.026 : isLandscape ? 0.012 : 0.018));
+    headerBottomY + Math.round(format.width * (isMobile ? 0.026 : isLandscape ? 0.016 : 0.018));
   ctx.strokeStyle = theme.rule;
   ctx.lineWidth = Math.max(2, Math.round(format.width * 0.001));
   ctx.beginPath();
-  ctx.moveTo(margin, ruleY);
-  ctx.lineTo(margin + calW, ruleY);
+  ctx.moveTo(calLeft, ruleY);
+  ctx.lineTo(calLeft + calW, ruleY);
   ctx.stroke();
 
   ctx.strokeStyle = dynamicAccent;
   ctx.lineWidth = Math.max(3, Math.round(format.width * 0.0022));
   ctx.beginPath();
-  ctx.moveTo(margin, ruleY);
-  ctx.lineTo(margin + Math.round(calW * (isMobile ? 0.12 : 0.08)), ruleY);
+  ctx.moveTo(calLeft, ruleY);
+  ctx.lineTo(calLeft + Math.round(calW * (isMobile ? 0.12 : 0.08)), ruleY);
   ctx.stroke();
 
   // Grid geometry
   const weekdayAreaTop =
-    ruleY + Math.round(format.width * (isMobile ? 0.044 : isLandscape ? 0.022 : 0.03));
+    ruleY + Math.round(format.width * (isMobile ? 0.044 : isLandscape ? 0.026 : 0.03));
   const weekdayFontSize = Math.round(
-    format.width * (isMobile ? 0.023 : isLandscape ? 0.012 : 0.019)
+    format.width * (isMobile ? 0.023 : isLandscape ? 0.0145 : 0.019)
   );
   const weekColW = settings.showWeekNumbers ? Math.round(calW * 0.062) : 0;
-  const gridLeft = margin + weekColW;
+  const gridLeft = calLeft + weekColW;
   const gridW = calW - weekColW;
   const colW = gridW / 7;
 
-  // Weekday headers (centered for effortless mobile readability)
+  // Weekday headers (centered for effortless readability)
   ctx.font = `500 ${weekdayFontSize}px "DM Sans", system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -345,7 +336,7 @@ export async function renderMonthCanvas(
 
   // Dates grid
   const rowsTop =
-    weekdayAreaTop + Math.round(format.width * (isMobile ? 0.032 : isLandscape ? 0.014 : 0.022));
+    weekdayAreaTop + Math.round(format.width * (isMobile ? 0.032 : isLandscape ? 0.018 : 0.022));
   const rowsH = calBottom - rowsTop;
   const rowCount = grid.weeks.length;
   const rowH = rowsH / rowCount;
@@ -356,7 +347,9 @@ export async function renderMonthCanvas(
           ? 0.039
           : 0.042
         : isLandscape
-        ? 0.0185
+        ? rowCount === 6
+          ? 0.0235
+          : 0.0255
         : rowCount === 6
         ? 0.029
         : 0.032)
@@ -376,14 +369,14 @@ export async function renderMonthCanvas(
     ctx.globalAlpha = rowIdx === 0 ? 0.2 : 0.13;
     ctx.lineWidth = Math.max(1.5, Math.round(format.width * 0.00085));
     ctx.beginPath();
-    ctx.moveTo(margin, rowY);
-    ctx.lineTo(margin + calW, rowY);
+    ctx.moveTo(calLeft, rowY);
+    ctx.lineTo(calLeft + calW, rowY);
     ctx.stroke();
     if (rowIdx === grid.weeks.length - 1) {
       ctx.globalAlpha = 0.13;
       ctx.beginPath();
-      ctx.moveTo(margin, rowY + rowH);
-      ctx.lineTo(margin + calW, rowY + rowH);
+      ctx.moveTo(calLeft, rowY + rowH);
+      ctx.lineTo(calLeft + calW, rowY + rowH);
       ctx.stroke();
     }
     ctx.restore();
@@ -396,7 +389,7 @@ export async function renderMonthCanvas(
       ctx.textBaseline = 'middle';
       ctx.fillText(
         `W${String(grid.weekNumbers[rowIdx]).padStart(2, '0')}`,
-        margin,
+        calLeft,
         rowY + rowH * 0.5
       );
     }
@@ -425,7 +418,7 @@ export async function renderMonthCanvas(
 
         if (hasNoteRoom) {
           const noteSize = Math.round(
-            format.width * (isMobile ? 0.015 : isLandscape ? 0.0092 : 0.013)
+            format.width * (isMobile ? 0.015 : isLandscape ? 0.01 : 0.013)
           );
           ctx.font = `500 ${noteSize}px "DM Sans", system-ui, sans-serif`;
           ctx.fillStyle = theme.accent;
@@ -488,18 +481,11 @@ export async function renderCoverCanvas(
   const yearFontSize = Math.round(
     format.width * (isMobile ? 0.22 : isLandscape ? 0.105 : 0.14)
   );
-  const kickerSize = Math.round(format.width * (isMobile ? 0.022 : 0.015));
   const titleSize = Math.round(format.width * (isMobile ? 0.04 : 0.025));
   const subtitleSize = Math.round(format.width * (isMobile ? 0.029 : 0.018));
 
   const topPad = Math.round(format.width * (isMobile ? 0.06 : 0.02));
-  const kickerY = margin + topPad + kickerSize;
-
-  ctx.fillStyle = theme.accent;
-  ctx.font = `600 ${kickerSize}px "DM Sans", system-ui, sans-serif`;
-  ctx.fillText('ANNUAL PHOTO CALENDAR', format.width / 2, kickerY);
-
-  const yearY = kickerY + Math.round(yearFontSize * 0.96);
+  const yearY = margin + topPad + Math.round(yearFontSize * 0.82);
   ctx.fillStyle = theme.ink;
   ctx.font = `700 ${yearFontSize}px "Fraunces", Georgia, serif`;
   ctx.fillText(String(YEAR), format.width / 2, yearY);
