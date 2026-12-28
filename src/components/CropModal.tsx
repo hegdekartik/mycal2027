@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
+  Maximize2,
+  Minimize2,
   RotateCcw,
   RotateCw,
   ScanFace,
@@ -30,7 +32,9 @@ function cropsDiffer(a: CropState, b: CropState): boolean {
     Math.abs(a.cx - b.cx) > 0.002 ||
     Math.abs(a.cy - b.cy) > 0.002 ||
     Math.abs(a.zoom - b.zoom) > 0.005 ||
-    a.rotation !== b.rotation
+    a.rotation !== b.rotation ||
+    (a.fit ?? 'cover') !== (b.fit ?? 'cover') ||
+    Math.abs((a.pad ?? 0) - (b.pad ?? 0)) > 0.002
   );
 }
 
@@ -269,6 +273,8 @@ export const CropModal: React.FC<CropModalProps> = ({
     );
   }
 
+  const isContain = draft.fit === 'contain';
+  const padValue = draft.pad ?? 0;
   const win = computeCropWindow(photo.width, photo.height, draft, safeAspect);
   const geom =
     frameSize.w > 0 && frameSize.h > 0
@@ -385,14 +391,15 @@ export const CropModal: React.FC<CropModalProps> = ({
     }
   };
 
-  const statusLabel =
-    draft.source === 'face-native' || draft.source === 'face-ai'
-      ? `Face centered (${draft.faceCount})`
-      : draft.source === 'smart'
-      ? 'Smart framed'
-      : draft.source === 'manual'
-      ? 'Manual crop'
-      : 'Centered';
+  const statusLabel = isContain
+    ? 'Whole photo (Fit)'
+    : draft.source === 'face-native' || draft.source === 'face-ai'
+    ? `Face centered (${draft.faceCount})`
+    : draft.source === 'smart'
+    ? 'Smart framed'
+    : draft.source === 'manual'
+    ? 'Manual crop'
+    : 'Centered';
 
   return (
     <dialog
@@ -468,10 +475,45 @@ export const CropModal: React.FC<CropModalProps> = ({
               touchAction: 'none',
             }}
             className={`relative overflow-hidden rounded-xl shadow-2xl ring-2 ring-white/85 select-none focus-visible:ring-[#2563eb] focus-visible:outline-none ${
-              isDragging ? 'cursor-grabbing' : 'cursor-grab'
+              isContain ? 'bg-[#f4f3ef]' : ''
+            } ${
+              isDragging ? 'cursor-grabbing' : isContain && draft.zoom <= 1.001 ? 'cursor-default' : 'cursor-grab'
             }`}
           >
-            {geom && (
+            {geom && isContain && (
+              <div
+                style={{
+                  position: 'absolute',
+                  left: `${geom.boxX}px`,
+                  top: `${geom.boxY}px`,
+                  width: `${geom.boxW}px`,
+                  height: `${geom.boxH}px`,
+                  overflow: 'hidden',
+                  borderRadius: '6px',
+                  boxShadow: padValue > 0 ? '0 8px 24px rgba(0,0,0,0.12)' : undefined,
+                }}
+              >
+                <img
+                  src={photo.url || photo.thumbUrl}
+                  alt={photo.fileName}
+                  draggable={false}
+                  style={{
+                    position: 'absolute',
+                    left: `${geom.left - geom.boxX}px`,
+                    top: `${geom.top - geom.boxY}px`,
+                    width: `${geom.width}px`,
+                    height: `${geom.height}px`,
+                    maxWidth: 'none',
+                    maxHeight: 'none',
+                    transform: geom.rotation ? `rotate(${geom.rotation}deg)` : undefined,
+                    transformOrigin: 'center center',
+                    pointerEvents: 'none',
+                    userSelect: 'none',
+                  }}
+                />
+              </div>
+            )}
+            {geom && !isContain && (
               <img
                 src={photo.url || photo.thumbUrl}
                 alt={photo.fileName}
@@ -492,16 +534,19 @@ export const CropModal: React.FC<CropModalProps> = ({
               />
             )}
 
-            {/* Subtle rule-of-thirds overlay */}
-            <div className="absolute inset-0 pointer-events-none">
-              <div className="absolute inset-y-0 left-1/3 w-px bg-white/28" />
-              <div className="absolute inset-y-0 left-2/3 w-px bg-white/28" />
-              <div className="absolute inset-x-0 top-1/3 h-px bg-white/28" />
-              <div className="absolute inset-x-0 top-2/3 h-px bg-white/28" />
-            </div>
+            {/* Subtle rule-of-thirds overlay (Fill mode only) */}
+            {!isContain && (
+              <div className="absolute inset-0 pointer-events-none">
+                <div className="absolute inset-y-0 left-1/3 w-px bg-white/28" />
+                <div className="absolute inset-y-0 left-2/3 w-px bg-white/28" />
+                <div className="absolute inset-x-0 top-1/3 h-px bg-white/28" />
+                <div className="absolute inset-x-0 top-2/3 h-px bg-white/28" />
+              </div>
+            )}
 
-            {/* Detected face boxes overlay */}
-            {showFaces &&
+            {/* Detected face boxes overlay (Fill mode only) */}
+            {!isContain &&
+              showFaces &&
               rotatedFaces.length > 0 &&
               frameSize.w > 0 &&
               frameSize.h > 0 &&
@@ -526,12 +571,95 @@ export const CropModal: React.FC<CropModalProps> = ({
               })}
           </div>
           <p className="mt-3 text-[11px] text-white/70 text-center">
-            Drag to pan · Pinch or scroll to zoom · Arrows / R / 0 shortcuts · Output matches this frame
+            {isContain
+              ? 'Whole photo visible · Adjust Padding for a clean gallery mat around your picture'
+              : 'Drag to pan · Pinch or scroll to zoom · Arrows / R / 0 shortcuts · Output matches this frame'}
           </p>
         </div>
 
         {/* Controls footer */}
         <div className="px-5 sm:px-6 py-4 bg-white border-t border-[#e4e0d6] space-y-3.5 pb-safe">
+          {/* Fill vs Fit mode toggle + Mat padding slider */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div
+              role="group"
+              aria-label="Photo framing mode"
+              className="inline-flex items-center p-1 rounded-xl bg-stone-100 border border-[#e4e0d6] text-xs shrink-0 self-start"
+            >
+              <button
+                type="button"
+                aria-pressed={!isContain}
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    fit: 'cover',
+                    pad: 0,
+                    source: 'manual',
+                  })
+                }
+                className={`min-h-8 px-3 rounded-lg font-medium inline-flex items-center gap-1.5 transition-all ${
+                  !isContain
+                    ? 'bg-[#18181b] text-white shadow-2xs'
+                    : 'text-[#524d47] hover:text-[#18181b]'
+                }`}
+              >
+                <Maximize2 className="w-3 h-3" />
+                Fill frame
+              </button>
+              <button
+                type="button"
+                aria-pressed={isContain}
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    fit: 'contain',
+                    zoom: 1,
+                    cx: 0.5,
+                    cy: 0.5,
+                    pad: draft.fit === 'contain' ? draft.pad ?? 0.06 : 0.06,
+                    source: 'manual',
+                  })
+                }
+                className={`min-h-8 px-3 rounded-lg font-medium inline-flex items-center gap-1.5 transition-all ${
+                  isContain
+                    ? 'bg-[#18181b] text-white shadow-2xs'
+                    : 'text-[#524d47] hover:text-[#18181b]'
+                }`}
+              >
+                <Minimize2 className="w-3 h-3" />
+                Fit whole photo
+              </button>
+            </div>
+
+            {isContain && (
+              <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                <label htmlFor="mat-padding-slider" className="text-xs font-medium text-[#524d47] shrink-0">
+                  Padding
+                </label>
+                <input
+                  id="mat-padding-slider"
+                  type="range"
+                  min={0}
+                  max={0.2}
+                  step={0.01}
+                  value={padValue}
+                  aria-label="Mat padding around photo"
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      pad: Number(e.target.value),
+                      source: 'manual',
+                    })
+                  }
+                  className="flex-1 h-2 min-w-0"
+                />
+                <span className="text-xs font-medium tabular-nums text-[#524d47] w-9 text-right shrink-0">
+                  {Math.round(padValue * 100)}%
+                </span>
+              </div>
+            )}
+          </div>
+
           {/* Zoom slider + tools */}
           <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4">
             <div className="flex items-center gap-2 flex-1 min-w-0">

@@ -15,6 +15,7 @@ import {
 import type {
   BackdropStyle,
   CalendarSettings,
+  LandscapeFrameRatio,
   MonthData,
   PageFormatId,
   PhotoItem,
@@ -42,6 +43,7 @@ interface CurateViewProps {
   assignMode: 'even' | 'exif';
   onAssignModeChange: (mode: 'even' | 'exif') => void;
   onFormatChange: (format: PageFormatId) => void;
+  onLandscapeFrameChange: (ratio: LandscapeFrameRatio) => void;
   onBackdropChange: (style: BackdropStyle) => void;
   onLoadNature: () => void;
   isLoadingNature: boolean;
@@ -71,6 +73,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
   assignMode,
   onAssignModeChange,
   onFormatChange,
+  onLandscapeFrameChange,
   onBackdropChange,
   onLoadNature,
   isLoadingNature,
@@ -97,7 +100,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
 
   const format = PAGE_FORMATS[settings.format];
   const theme = PAPER_THEMES[settings.theme];
-  const collageRect = getCollageContainerRect(format);
+  const collageRect = getCollageContainerRect(format, settings.landscapeFrame);
   const gapPx = settings.showGapBorders ? 3 : 0;
 
   // Close options popover on outside click / Escape
@@ -312,6 +315,32 @@ export const CurateView: React.FC<CurateViewProps> = ({
                       );
                     })}
                   </div>
+                  {settings.format === 'landscape' && (
+                    <div className="pt-1.5 space-y-1">
+                      <p className="text-[10px] font-medium uppercase tracking-wider text-[#666058]">
+                        Photo Frame Ratio
+                      </p>
+                      <div className="grid grid-cols-2 p-1 rounded-xl bg-stone-100 text-xs">
+                        {(['9:16', '4:5'] as LandscapeFrameRatio[]).map((ratio) => {
+                          const selected = (settings.landscapeFrame ?? '9:16') === ratio;
+                          return (
+                            <button
+                              key={ratio}
+                              type="button"
+                              onClick={() => onLandscapeFrameChange(ratio)}
+                              className={`min-h-7 rounded-lg font-medium transition-colors ${
+                                selected
+                                  ? 'bg-white text-[#18181b] shadow-2xs'
+                                  : 'text-[#524d47]'
+                              }`}
+                            >
+                              {ratio === '9:16' ? '9:16 Tall' : '4:5 Portrait'}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Upload placement */}

@@ -5,7 +5,7 @@ export interface CropState {
   cx: number;
   /** Normalized vertical center [0..1] in the rotated image */
   cy: number;
-  /** Zoom multiplier >= 1 (1 = exact cover fill) */
+  /** Zoom multiplier >= 1 (1 = exact cover fill or full contain fit) */
   zoom: number;
   /** Clockwise rotation in degrees (0 | 90 | 180 | 270) */
   rotation: 0 | 90 | 180 | 270;
@@ -15,6 +15,10 @@ export interface CropState {
   faceCount: number;
   /** Optional normalized face bounding boxes [0..1] in unrotated image coordinates */
   detectedFaces?: Array<{ x: number; y: number; w: number; h: number }>;
+  /** 'cover' fills edge-to-edge (default); 'contain' fits the entire photo with mat padding */
+  fit?: 'cover' | 'contain';
+  /** Extra inner mat padding [0..0.2] as a fraction of the slot's shorter side (contain mode) */
+  pad?: number;
 }
 
 export interface PhotoItem {
@@ -67,6 +71,7 @@ export interface MonthData {
 
 export type PaperThemeId = 'gallery' | 'linen' | 'midnight' | 'sage';
 export type PageFormatId = 'mobile' | 'digital' | 'portrait' | 'landscape';
+export type LandscapeFrameRatio = '9:16' | '4:5';
 export type WeekStart = 0 | 1; // 0 = Sunday, 1 = Monday
 export type BackdropStyle = 'none' | 'splash' | 'brush';
 
@@ -75,6 +80,7 @@ export interface CalendarSettings {
   subtitle: string;
   theme: PaperThemeId;
   format: PageFormatId;
+  landscapeFrame?: LandscapeFrameRatio;
   weekStart: WeekStart;
   includeCover: boolean;
   showWeekNumbers: boolean;

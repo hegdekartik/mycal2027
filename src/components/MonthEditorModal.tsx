@@ -159,7 +159,7 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
   }
 
   const format = PAGE_FORMATS[settings.format];
-  const collageRect = getCollageContainerRect(format);
+  const collageRect = getCollageContainerRect(format, settings.landscapeFrame);
   const layoutOptions = getLayoutsForCount(photos.length, collageRect.aspect);
   const activeLayout = resolveLayout(photos.length, month.layoutId, collageRect.aspect);
   const daysInMonth = new Date(YEAR, month.monthIndex + 1, 0).getDate();

@@ -13,6 +13,7 @@ import {
 import type {
   BackdropStyle,
   CalendarSettings,
+  LandscapeFrameRatio,
   MonthData,
   PageFormatId,
   PaperThemeId,
@@ -306,35 +307,71 @@ export const ExportView: React.FC<ExportViewProps> = ({
               const f = PAGE_FORMATS[formatId];
               const active = settings.format === formatId;
               return (
-                <button
-                  key={formatId}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onUpdateSettings({ format: formatId })}
-                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all ${
-                    active
-                      ? 'border-[#18181b] bg-[#18181b] text-white'
-                      : 'border-[#e4e0d6] bg-white text-[#18181b] hover:border-stone-300'
-                  }`}
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <FormatMiniShape formatId={formatId} active={active} />
-                    <span className="text-xs font-semibold truncate">{f.name}</span>
-                  </span>
-                  <span
-                    className={`text-[11px] shrink-0 hidden sm:inline ${
-                      active ? 'text-white/75' : 'text-[#666058]'
+                <div key={formatId} className="space-y-1.5">
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onUpdateSettings({ format: formatId })}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-left transition-all ${
+                      active
+                        ? 'border-[#18181b] bg-[#18181b] text-white'
+                        : 'border-[#e4e0d6] bg-white text-[#18181b] hover:border-stone-300'
                     }`}
                   >
-                    {f.id === 'mobile'
-                      ? '1440×2560'
-                      : f.id === 'digital'
-                      ? '1600×2000'
-                      : f.id === 'portrait'
-                      ? 'A4 Tall'
-                      : 'A4 Wide'}
-                  </span>
-                </button>
+                    <span className="flex items-center gap-2 min-w-0">
+                      <FormatMiniShape formatId={formatId} active={active} />
+                      <span className="text-xs font-semibold truncate">{f.name}</span>
+                    </span>
+                    <span
+                      className={`text-[11px] shrink-0 hidden sm:inline ${
+                        active ? 'text-white/75' : 'text-[#666058]'
+                      }`}
+                    >
+                      {f.id === 'mobile'
+                        ? '1440×2560'
+                        : f.id === 'digital'
+                        ? '1600×2000'
+                        : f.id === 'portrait'
+                        ? 'A4 Tall'
+                        : 'A4 Wide'}
+                    </span>
+                  </button>
+
+                  {formatId === 'landscape' && active && (
+                    <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl bg-stone-50 border border-[#e4e0d6]">
+                      <span className="text-[11px] font-medium text-[#524d47] pl-1">
+                        Photo frame
+                      </span>
+                      <div
+                        role="group"
+                        aria-label="Landscape photo frame aspect ratio"
+                        className="inline-flex p-0.5 rounded-lg bg-stone-200/70 text-[11px]"
+                      >
+                        {([
+                          { id: '9:16', label: '9:16 Tall' },
+                          { id: '4:5', label: '4:5 Portrait' },
+                        ] as Array<{ id: LandscapeFrameRatio; label: string }>).map((opt) => {
+                          const selected = (settings.landscapeFrame ?? '9:16') === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => onUpdateSettings({ landscapeFrame: opt.id })}
+                              className={`px-2.5 py-1 rounded-md font-medium transition-all ${
+                                selected
+                                  ? 'bg-[#18181b] text-white shadow-2xs'
+                                  : 'text-[#524d47] hover:text-[#18181b]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>

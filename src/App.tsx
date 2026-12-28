@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Undo2, X } from 'lucide-react';
-import type { BackdropStyle, CalendarSettings, CropState, MonthData, PageFormatId, PhotoItem } from './types';
+import type { BackdropStyle, CalendarSettings, CropState, LandscapeFrameRatio, MonthData, PageFormatId, PhotoItem } from './types';
 import {
   DEFAULT_SETTINGS,
   getCollageContainerRect,
@@ -186,7 +186,7 @@ export function App() {
       }
 
       const format = PAGE_FORMATS[settings.format];
-      const containerAspect = getCollageContainerRect(format).aspect;
+      const containerAspect = getCollageContainerRect(format, settings.landscapeFrame).aspect;
 
       // Track current counts per month for smart even distribution
       const runningCounts = photosByMonth.map((arr) => arr.length);
@@ -275,7 +275,7 @@ export function App() {
         );
       }
     },
-    [assignMode, photosByMonth, settings.format, showToast]
+    [assignMode, photosByMonth, settings.format, settings.landscapeFrame, showToast]
   );
 
   const handleUpdateMonth = useCallback((monthIndex: number, patch: Partial<MonthData>) => {
@@ -328,7 +328,7 @@ export function App() {
   const handleCycleLayout = useCallback(
     (monthIndex: number) => {
       const count = photosByMonth[monthIndex].length;
-      const aspect = getCollageContainerRect(PAGE_FORMATS[settings.format]).aspect;
+      const aspect = getCollageContainerRect(PAGE_FORMATS[settings.format], settings.landscapeFrame).aspect;
       setMonths((prev) =>
         prev.map((m) => {
           if (m.monthIndex !== monthIndex) return m;
@@ -336,7 +336,7 @@ export function App() {
         })
       );
     },
-    [photosByMonth, settings.format]
+    [photosByMonth, settings.format, settings.landscapeFrame]
   );
 
   const handleSaveCrop = useCallback((photoId: string, crop: CropState) => {
@@ -530,6 +530,9 @@ export function App() {
             assignMode={assignMode}
             onAssignModeChange={setAssignMode}
             onFormatChange={handleFormatChange}
+            onLandscapeFrameChange={(landscapeFrame: LandscapeFrameRatio) =>
+              setSettings((prev) => ({ ...prev, landscapeFrame }))
+            }
             onBackdropChange={handleBackdropChange}
             onLoadNature={handleRequestLoadNature}
             isLoadingNature={isLoadingNature}

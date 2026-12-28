@@ -116,10 +116,77 @@ export function getImageDrawTransform(
   width: number;
   height: number;
   rotation: number;
+  /** Visible image bounding box inside the slot (useful for clipping/rounding in contain mode) */
+  boxX: number;
+  boxY: number;
+  boxW: number;
+  boxH: number;
 } {
+  const { width: rotW, height: rotH } = getRotatedDims(naturalW, naturalH, crop.rotation);
+
+  if (crop.fit === 'contain') {
+    const pad = Math.max(0, Math.min(0.22, Number.isFinite(crop.pad) ? crop.pad ?? 0 : 0));
+    const padPx = Math.min(slotW, slotH) * pad;
+    const availW = Math.max(1, slotW - padPx * 2);
+    const availH = Math.max(1, slotH - padPx * 2);
+    const imgAspect = Math.max(0.01, rotW / Math.max(1, rotH));
+    const availAspect = Math.max(0.01, availW / availH);
+
+    let fitRotW: number;
+    let fitRotH: number;
+    if (imgAspect > availAspect) {
+      fitRotW = availW;
+      fitRotH = availW / imgAspect;
+    } else {
+      fitRotH = availH;
+      fitRotW = availH * imgAspect;
+    }
+
+    const zoom = Math.max(1, Math.min(4, Number.isFinite(crop.zoom) ? crop.zoom : 1));
+    const drawRotW = fitRotW * zoom;
+    const drawRotH = fitRotH * zoom;
+    const boxW = Math.min(availW, drawRotW);
+    const boxH = Math.min(availH, drawRotH);
+    const boxX = (slotW - boxW) / 2;
+    const boxY = (slotH - boxH) / 2;
+
+    const viewW = boxW / Math.max(1, drawRotW);
+    const viewH = boxH / Math.max(1, drawRotH);
+    const halfW = viewW / 2;
+    const halfH = viewH / 2;
+    const cx =
+      zoom <= 1.001
+        ? 0.5
+        : Math.min(1 - halfW, Math.max(halfW, Number.isFinite(crop.cx) ? crop.cx : 0.5));
+    const cy =
+      zoom <= 1.001
+        ? 0.5
+        : Math.min(1 - halfH, Math.max(halfH, Number.isFinite(crop.cy) ? crop.cy : 0.5));
+
+    const rotLeft = boxX - (cx - halfW) * drawRotW;
+    const rotTop = boxY - (cy - halfH) * drawRotH;
+    const centerX = rotLeft + drawRotW / 2;
+    const centerY = rotTop + drawRotH / 2;
+
+    const scale = drawRotW / Math.max(1, rotW);
+    const elW = naturalW * scale;
+    const elH = naturalH * scale;
+
+    return {
+      left: centerX - elW / 2,
+      top: centerY - elH / 2,
+      width: elW,
+      height: elH,
+      rotation: crop.rotation,
+      boxX,
+      boxY,
+      boxW,
+      boxH,
+    };
+  }
+
   const targetAspect = slotW / Math.max(1, slotH);
   const win = computeCropWindow(naturalW, naturalH, crop, targetAspect);
-  const { width: rotW, height: rotH } = getRotatedDims(naturalW, naturalH, crop.rotation);
 
   // Dimensions of the rotated image scaled to fill the crop window
   const drawRotW = slotW / win.viewW;
@@ -145,12 +212,16 @@ export function getImageDrawTransform(
     width: elW,
     height: elH,
     rotation: crop.rotation,
+    boxX: 0,
+    boxY: 0,
+    boxW: slotW,
+    boxH: slotH,
   };
 }
 
 /**
  * Draws a photo into a destination rectangle on a 2D Canvas context using the exact same
- * crop, zoom, pan, and rotation math as the live UI preview.
+ * crop, zoom, pan, fit/pad, and rotation math as the live UI preview.
  */
 export function drawCroppedImageToCanvas(
   ctx: CanvasRenderingContext2D,
@@ -162,17 +233,38 @@ export function drawCroppedImageToCanvas(
   destY: number,
   destW: number,
   destH: number,
-  borderRadius = 0
+  borderRadius = 0,
+  matBg?: string
 ): void {
   const geom = getImageDrawTransform(naturalW, naturalH, crop, destW, destH);
+  const isContain = crop.fit === 'contain';
+
+  if (isContain && matBg) {
+    ctx.save();
+    if (borderRadius > 0) {
+      roundedRectPath(ctx, destX, destY, destW, destH, borderRadius);
+      ctx.fillStyle = matBg;
+      ctx.fill();
+    } else {
+      ctx.fillStyle = matBg;
+      ctx.fillRect(destX, destY, destW, destH);
+    }
+    ctx.restore();
+  }
 
   ctx.save();
-  if (borderRadius > 0) {
-    roundedRectPath(ctx, destX, destY, destW, destH, borderRadius);
+  const clipX = destX + geom.boxX;
+  const clipY = destY + geom.boxY;
+  const clipW = geom.boxW;
+  const clipH = geom.boxH;
+  const clipRadius = isContain && borderRadius > 0 ? Math.min(borderRadius, Math.round(Math.min(clipW, clipH) * 0.04)) : borderRadius;
+
+  if (clipRadius > 0) {
+    roundedRectPath(ctx, clipX, clipY, clipW, clipH, clipRadius);
     ctx.clip();
   } else {
     ctx.beginPath();
-    ctx.rect(destX, destY, destW, destH);
+    ctx.rect(clipX, clipY, clipW, clipH);
     ctx.clip();
   }
 

@@ -130,6 +130,8 @@ export async function renderMonthCanvas(
   const grid = getMonthGrid(month.monthIndex, settings.weekStart);
 
   const isLandscape = format.id === 'landscape';
+  const landscapeFrame = settings.landscapeFrame ?? '9:16';
+  const isLandscape4x5 = isLandscape && landscapeFrame === '4:5';
   const isMobile = format.id === 'mobile';
 
   const canvas = document.createElement('canvas');
@@ -158,7 +160,8 @@ export async function renderMonthCanvas(
     false
   );
 
-  const collage = getCollageContainerRect(format);
+  const collage = getCollageContainerRect(format, landscapeFrame);
+  const isSingleContain = photos.length === 1 && photos[0]?.crop.fit === 'contain';
   const gapPx = settings.showGapBorders
     ? Math.round(Math.min(format.width, format.height) * 0.009)
     : 0;
@@ -208,7 +211,7 @@ export async function renderMonthCanvas(
     );
     ctx.restore();
   } else {
-    if (settings.backdropStyle !== 'none') {
+    if (settings.backdropStyle !== 'none' && !isSingleContain) {
       ctx.save();
       ctx.shadowColor = hexToRgba(palette[0], isDarkTheme ? 0.36 : 0.22);
       ctx.shadowBlur = Math.round(format.width * 0.036);
@@ -249,11 +252,11 @@ export async function renderMonthCanvas(
   }
 
   // Calendar area (right side for landscape, below collage otherwise)
-  const landscapeCal = isLandscape ? getLandscapeCalendarRect(format) : null;
+  const landscapeCal = isLandscape ? getLandscapeCalendarRect(format, landscapeFrame) : null;
   const calLeft = landscapeCal ? landscapeCal.x : collage.x;
   const calW = landscapeCal ? landscapeCal.w : collage.w;
-  const bottomMargin = isLandscape
-    ? collage.y
+  const bottomMargin = landscapeCal
+    ? landscapeCal.margin
     : Math.round(collage.x * (isMobile ? 1.85 : 1.6));
   const calTop = landscapeCal
     ? landscapeCal.y + Math.round(format.width * 0.012)
@@ -262,7 +265,7 @@ export async function renderMonthCanvas(
 
   // Month title row
   const titleFontSize = Math.round(
-    format.width * (isMobile ? 0.084 : isLandscape ? 0.054 : 0.066)
+    format.width * (isMobile ? 0.084 : isLandscape4x5 ? 0.046 : isLandscape ? 0.053 : 0.066)
   );
   ctx.fillStyle = theme.ink;
   ctx.textAlign = 'left';
@@ -273,7 +276,7 @@ export async function renderMonthCanvas(
 
   // Year label right-aligned
   const yearSize = Math.round(
-    format.width * (isMobile ? 0.033 : isLandscape ? 0.022 : 0.027)
+    format.width * (isMobile ? 0.033 : isLandscape4x5 ? 0.0195 : isLandscape ? 0.0215 : 0.027)
   );
   ctx.textAlign = 'right';
   ctx.fillStyle = dynamicAccent;
@@ -284,7 +287,7 @@ export async function renderMonthCanvas(
   let headerBottomY = titleBaselineY;
   if (month.caption.trim()) {
     const capSize = Math.round(
-      format.width * (isMobile ? 0.028 : isLandscape ? 0.0185 : 0.022)
+      format.width * (isMobile ? 0.028 : isLandscape4x5 ? 0.0165 : isLandscape ? 0.018 : 0.022)
     );
     ctx.font = `italic 400 ${capSize}px "Fraunces", Georgia, serif`;
     ctx.fillStyle = theme.muted;
@@ -315,7 +318,7 @@ export async function renderMonthCanvas(
   const weekdayAreaTop =
     ruleY + Math.round(format.width * (isMobile ? 0.044 : isLandscape ? 0.026 : 0.03));
   const weekdayFontSize = Math.round(
-    format.width * (isMobile ? 0.023 : isLandscape ? 0.0145 : 0.019)
+    format.width * (isMobile ? 0.023 : isLandscape4x5 ? 0.0125 : isLandscape ? 0.0142 : 0.019)
   );
   const weekColW = settings.showWeekNumbers ? Math.round(calW * 0.062) : 0;
   const gridLeft = calLeft + weekColW;
@@ -346,10 +349,14 @@ export async function renderMonthCanvas(
         ? rowCount === 6
           ? 0.039
           : 0.042
+        : isLandscape4x5
+        ? rowCount === 6
+          ? 0.0205
+          : 0.0225
         : isLandscape
         ? rowCount === 6
-          ? 0.0235
-          : 0.0255
+          ? 0.023
+          : 0.025
         : rowCount === 6
         ? 0.029
         : 0.032)
@@ -418,7 +425,7 @@ export async function renderMonthCanvas(
 
         if (hasNoteRoom) {
           const noteSize = Math.round(
-            format.width * (isMobile ? 0.015 : isLandscape ? 0.01 : 0.013)
+            format.width * (isMobile ? 0.015 : isLandscape4x5 ? 0.009 : isLandscape ? 0.01 : 0.013)
           );
           ctx.font = `500 ${noteSize}px "DM Sans", system-ui, sans-serif`;
           ctx.fillStyle = theme.accent;

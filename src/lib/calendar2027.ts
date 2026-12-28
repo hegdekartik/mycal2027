@@ -1,4 +1,10 @@
-import type { CalendarSettings, PageFormatSpec, PaperTheme, WeekStart } from '../types';
+import type {
+  CalendarSettings,
+  LandscapeFrameRatio,
+  PageFormatSpec,
+  PaperTheme,
+  WeekStart,
+} from '../types';
 
 export const YEAR = 2027;
 
@@ -148,7 +154,7 @@ export const PAGE_FORMATS: Record<PageFormatSpec['id'], PageFormatSpec> = {
     pdfWidthMm: 297,
     pdfHeightMm: 210,
     cssAspect: '297 / 210',
-    marginRatio: 0.044,
+    marginRatio: 0.058,
     collageHeightRatio: 1,
   },
 };
@@ -158,6 +164,7 @@ export const DEFAULT_SETTINGS: CalendarSettings = {
   subtitle: 'Twelve months of favorite moments',
   theme: 'gallery',
   format: 'mobile',
+  landscapeFrame: '9:16',
   weekStart: 0,
   includeCover: true,
   showWeekNumbers: false,
@@ -246,7 +253,10 @@ export function getMonthGrid(monthIndex: number, weekStart: WeekStart = 0): Mont
  * Returns the inner collage frame aspect ratio (width / height) for a given page format.
  * Kept identical between live DOM preview and Canvas high-res export.
  */
-export function getCollageContainerRect(format: PageFormatSpec): {
+export function getCollageContainerRect(
+  format: PageFormatSpec,
+  landscapeFrame: LandscapeFrameRatio = '9:16'
+): {
   x: number;
   y: number;
   w: number;
@@ -257,7 +267,15 @@ export function getCollageContainerRect(format: PageFormatSpec): {
   const x = margin;
   const y = margin;
   if (format.id === 'landscape') {
-    const h = format.height - margin * 2;
+    const innerW = format.width - margin * 2;
+    const innerH = format.height - margin * 2;
+    if (landscapeFrame === '4:5') {
+      const w = Math.min(Math.round((innerH * 4) / 5), Math.round(innerW * 0.49));
+      const h = Math.round((w * 5) / 4);
+      const centeredY = margin + Math.round((innerH - h) / 2);
+      return { x, y: centeredY, w, h, aspect: w / h };
+    }
+    const h = innerH;
     const w = Math.round((h * 9) / 16);
     return { x, y, w, h, aspect: w / h };
   }
@@ -270,21 +288,25 @@ export function getCollageContainerRect(format: PageFormatSpec): {
  * Returns the right-hand calendar column geometry for side-by-side landscape pages.
  * Shared between live DOM preview and Canvas high-res export.
  */
-export function getLandscapeCalendarRect(format: PageFormatSpec): {
+export function getLandscapeCalendarRect(
+  format: PageFormatSpec,
+  landscapeFrame: LandscapeFrameRatio = '9:16'
+): {
   x: number;
   y: number;
   w: number;
   h: number;
   gap: number;
+  margin: number;
 } {
-  const collage = getCollageContainerRect(format);
-  const margin = collage.x;
-  const gap = Math.round(Math.min(format.width, format.height) * 0.05);
+  const margin = Math.round(Math.min(format.width, format.height) * format.marginRatio);
+  const collage = getCollageContainerRect(format, landscapeFrame);
+  const gap = Math.round(Math.min(format.width, format.height) * 0.056);
   const x = collage.x + collage.w + gap;
-  const y = collage.y;
+  const y = margin;
   const w = Math.max(1, format.width - margin - x);
-  const h = collage.h;
-  return { x, y, w, h, gap };
+  const h = format.height - margin * 2;
+  return { x, y, w, h, gap, margin };
 }
 
 export function getDefaultMonths() {

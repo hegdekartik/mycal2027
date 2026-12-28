@@ -104,21 +104,27 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
   const isDarkTheme = settings.theme === 'midnight';
   const palette = getMonthPalette(photos, theme);
   const grid = getMonthGrid(month.monthIndex, settings.weekStart);
-  const collageRect = getCollageContainerRect(format);
+  const landscapeFrame = settings.landscapeFrame ?? '9:16';
+  const collageRect = getCollageContainerRect(format, landscapeFrame);
   const layout = resolveLayout(photos.length, month.layoutId, collageRect.aspect);
 
   const isLandscape = format.id === 'landscape';
+  const isLandscape4x5 = isLandscape && landscapeFrame === '4:5';
   const isMobile = format.id === 'mobile';
-  const landscapeCalRect = isLandscape ? getLandscapeCalendarRect(format) : null;
+  const landscapeCalRect = isLandscape ? getLandscapeCalendarRect(format, landscapeFrame) : null;
+  const isSingleContain = photos.length === 1 && photos[0]?.crop.fit === 'contain';
 
   const marginPctX = (collageRect.x / format.width) * 100;
-  const marginPctY = (collageRect.y / format.height) * 100;
+  const marginPctY = ((landscapeCalRect ? landscapeCalRect.margin : collageRect.y) / format.height) * 100;
   const bottomMarginPctY = isLandscape
     ? marginPctY
     : marginPctY * (isMobile ? 1.85 : 1.6);
   const innerWidthPx = format.width - collageRect.x * 2;
+  const innerHeightPx = format.height - (landscapeCalRect ? landscapeCalRect.margin * 2 : collageRect.y * 2);
   const collageWidthPct = (collageRect.w / innerWidthPx) * 100;
-  const collageHeightPct = format.collageHeightRatio * 100;
+  const collageHeightPct = isLandscape
+    ? (collageRect.h / innerHeightPx) * 100
+    : format.collageHeightRatio * 100;
   const landscapeGapCqw = landscapeCalRect
     ? (landscapeCalRect.gap / format.width) * 100
     : 0;
@@ -132,24 +138,30 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
   // Responsive container-query typography tuned for effortless legibility
   const titleSize = isMobile
     ? '8.4cqw'
+    : isLandscape4x5
+    ? '4.6cqw'
     : isLandscape
-    ? '5.4cqw'
+    ? '5.3cqw'
     : '6.6cqw';
-  const yearSize = isMobile ? '3.3cqw' : isLandscape ? '2.2cqw' : '2.7cqw';
-  const captionSize = isMobile ? '2.8cqw' : isLandscape ? '1.85cqw' : '2.2cqw';
-  const weekdaySize = isMobile ? '2.3cqw' : isLandscape ? '1.45cqw' : '1.9cqw';
+  const yearSize = isMobile ? '3.3cqw' : isLandscape4x5 ? '1.95cqw' : isLandscape ? '2.15cqw' : '2.7cqw';
+  const captionSize = isMobile ? '2.8cqw' : isLandscape4x5 ? '1.65cqw' : isLandscape ? '1.8cqw' : '2.2cqw';
+  const weekdaySize = isMobile ? '2.3cqw' : isLandscape4x5 ? '1.25cqw' : isLandscape ? '1.42cqw' : '1.9cqw';
   const daySize = isMobile
     ? grid.weeks.length === 6
       ? '3.9cqw'
       : '4.2cqw'
+    : isLandscape4x5
+    ? grid.weeks.length === 6
+      ? '2.05cqw'
+      : '2.25cqw'
     : isLandscape
     ? grid.weeks.length === 6
-      ? '2.35cqw'
-      : '2.55cqw'
+      ? '2.3cqw'
+      : '2.5cqw'
     : grid.weeks.length === 6
     ? '2.9cqw'
     : '3.2cqw';
-  const noteSize = isMobile ? '1.6cqw' : isLandscape ? '1.0cqw' : '1.3cqw';
+  const noteSize = isMobile ? '1.6cqw' : isLandscape4x5 ? '0.9cqw' : isLandscape ? '1.0cqw' : '1.3cqw';
 
   return (
     <div
@@ -183,12 +195,13 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
           className="relative shrink-0 overflow-hidden"
           style={{
             width: isLandscape ? `${collageWidthPct}%` : '100%',
-            height: isLandscape ? '100%' : `${collageHeightPct}%`,
-            borderRadius: settings.showGapBorders ? '1.6cqw' : '0px',
+            height: `${collageHeightPct}%`,
+            alignSelf: isLandscape ? 'center' : undefined,
+            borderRadius: settings.showGapBorders && !isSingleContain ? '1.6cqw' : '0px',
             backgroundColor: photos.length === 0 ? theme.emptySlotBg : 'transparent',
             border: photos.length === 0 ? `1px solid ${theme.rule}` : 'none',
             boxShadow:
-              photos.length > 0 && settings.backdropStyle !== 'none'
+              photos.length > 0 && !isSingleContain && settings.backdropStyle !== 'none'
                 ? `0 1.6cqw 3.4cqw ${hexToRgba(palette[0], isDarkTheme ? 0.35 : 0.22)}`
                 : undefined,
           }}
@@ -252,7 +265,10 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
                     aria-label={`Adjust crop for ${MONTH_NAMES[month.monthIndex]} photo ${idx + 1}`}
                     className="group/prevtile focus-visible:z-10"
                   >
-                    <CollageImage photo={photo} />
+                    <CollageImage
+                      photo={photo}
+                      photoRadius={settings.showGapBorders ? '1cqw' : undefined}
+                    />
                     <span className="absolute inset-0 bg-black/0 group-hover/prevtile:bg-black/30 transition-colors flex items-center justify-center pointer-events-none">
                       <span className="opacity-0 group-hover/prevtile:opacity-100 transition-opacity px-2.5 py-1 rounded-full bg-black/70 text-white text-[10px] font-medium inline-flex items-center gap-1 backdrop-blur-xs">
                         <Crop className="w-2.5 h-2.5" />
@@ -265,7 +281,10 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
 
               return (
                 <div key={photo.id} style={tileStyle}>
-                  <CollageImage photo={photo} />
+                  <CollageImage
+                    photo={photo}
+                    photoRadius={settings.showGapBorders ? '1cqw' : undefined}
+                  />
                 </div>
               );
             })
@@ -424,15 +443,19 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
                               minWidth: special
                                 ? isMobile
                                   ? '5.9cqw'
+                                  : isLandscape4x5
+                                  ? '3.3cqw'
                                   : isLandscape
-                                  ? '3.7cqw'
+                                  ? '3.6cqw'
                                   : '4.4cqw'
                                 : undefined,
                               height: special
                                 ? isMobile
                                   ? '5.9cqw'
+                                  : isLandscape4x5
+                                  ? '3.3cqw'
                                   : isLandscape
-                                  ? '3.7cqw'
+                                  ? '3.6cqw'
                                   : '4.4cqw'
                                 : undefined,
                               borderRadius: special ? '9999px' : undefined,
