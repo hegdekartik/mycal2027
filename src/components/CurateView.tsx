@@ -18,6 +18,7 @@ import type {
   LandscapeFrameRatio,
   MonthData,
   PageFormatId,
+  PhotoFitMode,
   PhotoItem,
 } from '../types';
 import {
@@ -44,6 +45,7 @@ interface CurateViewProps {
   onAssignModeChange: (mode: 'even' | 'exif') => void;
   onFormatChange: (format: PageFormatId) => void;
   onLandscapeFrameChange: (ratio: LandscapeFrameRatio) => void;
+  onPhotoFitChange: (fit: PhotoFitMode) => void;
   onBackdropChange: (style: BackdropStyle) => void;
   onLoadNature: () => void;
   isLoadingNature: boolean;
@@ -74,6 +76,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
   onAssignModeChange,
   onFormatChange,
   onLandscapeFrameChange,
+  onPhotoFitChange,
   onBackdropChange,
   onLoadNature,
   isLoadingNature,
@@ -341,6 +344,40 @@ export const CurateView: React.FC<CurateViewProps> = ({
                       </div>
                     </div>
                   )}
+                </div>
+
+                {/* Photo framing */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#666058]">
+                    Photo Framing
+                  </p>
+                  <div
+                    role="group"
+                    aria-label="Global photo framing mode"
+                    className="grid grid-cols-2 p-1 rounded-xl bg-stone-100 text-xs"
+                  >
+                    {([
+                      { id: 'cover', label: 'Fill frame' },
+                      { id: 'contain', label: 'Fit whole photo' },
+                    ] as Array<{ id: PhotoFitMode; label: string }>).map((opt) => {
+                      const active = (settings.photoFit ?? 'cover') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => onPhotoFitChange(opt.id)}
+                          className={`min-h-8 px-1.5 rounded-lg font-medium transition-colors whitespace-nowrap ${
+                            active
+                              ? 'bg-white text-[#18181b] shadow-2xs'
+                              : 'text-[#524d47]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 {/* Upload placement */}

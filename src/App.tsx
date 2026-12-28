@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Undo2, X } from 'lucide-react';
-import type { BackdropStyle, CalendarSettings, CropState, LandscapeFrameRatio, MonthData, PageFormatId, PhotoItem } from './types';
+import type { BackdropStyle, CalendarSettings, CropState, LandscapeFrameRatio, MonthData, PageFormatId, PhotoFitMode, PhotoItem } from './types';
 import {
   DEFAULT_SETTINGS,
   getCollageContainerRect,
@@ -224,7 +224,11 @@ export function App() {
             mIdx = bestMonth;
           }
 
-          const crop = await analyzeAutoCrop(processed.img, 0, containerAspect);
+          const autoCrop = await analyzeAutoCrop(processed.img, 0, containerAspect);
+          const crop: CropState =
+            settings.photoFit === 'contain'
+              ? { ...autoCrop, fit: 'contain', zoom: 1, cx: 0.5, cy: 0.5, pad: 0.06 }
+              : autoCrop;
           if (crop.faceCount > 0) facesFoundTotal += crop.faceCount;
 
           const item: PhotoItem = {
@@ -275,7 +279,7 @@ export function App() {
         );
       }
     },
-    [assignMode, photosByMonth, settings.format, settings.landscapeFrame, showToast]
+    [assignMode, photosByMonth, settings.format, settings.landscapeFrame, settings.photoFit, showToast]
   );
 
   const handleUpdateMonth = useCallback((monthIndex: number, patch: Partial<MonthData>) => {
@@ -290,6 +294,38 @@ export function App() {
 
   const handleBackdropChange = useCallback((backdropStyle: BackdropStyle) => {
     setSettings((prev) => ({ ...prev, backdropStyle }));
+  }, []);
+
+  const handlePhotoFitChange = useCallback((photoFit: PhotoFitMode) => {
+    setSettings((prev) => ({ ...prev, photoFit }));
+    setPhotos((prev) => {
+      if (prev.length === 0) return prev;
+      const next = prev.map((p) => {
+        if (photoFit === 'contain') {
+          return {
+            ...p,
+            crop: {
+              ...p.crop,
+              fit: 'contain' as const,
+              zoom: 1,
+              cx: 0.5,
+              cy: 0.5,
+              pad: p.crop.fit === 'contain' ? p.crop.pad ?? 0.06 : 0.06,
+            },
+          };
+        }
+        return {
+          ...p,
+          crop: {
+            ...p.crop,
+            fit: 'cover' as const,
+            pad: 0,
+          },
+        };
+      });
+      savePhotos(next);
+      return next;
+    });
   }, []);
 
   const handleLoadNature = useCallback(async () => {
@@ -533,6 +569,7 @@ export function App() {
             onLandscapeFrameChange={(landscapeFrame: LandscapeFrameRatio) =>
               setSettings((prev) => ({ ...prev, landscapeFrame }))
             }
+            onPhotoFitChange={handlePhotoFitChange}
             onBackdropChange={handleBackdropChange}
             onLoadNature={handleRequestLoadNature}
             isLoadingNature={isLoadingNature}
@@ -559,6 +596,7 @@ export function App() {
             photosByMonth={photosByMonth}
             settings={settings}
             onUpdateSettings={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
+            onPhotoFitChange={handlePhotoFitChange}
             onOpenMonthEditor={(monthIndex) => setEditingMonth(monthIndex)}
             onInspectPage={(pageIndex) => setInspectPage(pageIndex)}
             onDownloadPdf={handleDownloadPdf}

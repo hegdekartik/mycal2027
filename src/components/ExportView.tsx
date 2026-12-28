@@ -8,6 +8,7 @@ import {
   FileText,
   FolderArchive,
   Maximize2,
+  Minimize2,
   Pencil,
 } from 'lucide-react';
 import type {
@@ -17,6 +18,7 @@ import type {
   MonthData,
   PageFormatId,
   PaperThemeId,
+  PhotoFitMode,
   PhotoItem,
 } from '../types';
 import {
@@ -33,6 +35,7 @@ interface ExportViewProps {
   photosByMonth: PhotoItem[][];
   settings: CalendarSettings;
   onUpdateSettings: (patch: Partial<CalendarSettings>) => void;
+  onPhotoFitChange: (fit: PhotoFitMode) => void;
   onOpenMonthEditor: (monthIndex: number) => void;
   onInspectPage: (pageIndex: number) => void;
   onDownloadPdf: () => Promise<void>;
@@ -108,6 +111,7 @@ export const ExportView: React.FC<ExportViewProps> = ({
   photosByMonth,
   settings,
   onUpdateSettings,
+  onPhotoFitChange,
   onOpenMonthEditor,
   onInspectPage,
   onDownloadPdf,
@@ -374,6 +378,44 @@ export const ExportView: React.FC<ExportViewProps> = ({
                 </div>
               );
             })}
+          </div>
+
+          <div className="pt-2 space-y-1.5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#666058]">
+              Photo Framing
+            </p>
+            <div
+              role="group"
+              aria-label="Global photo framing mode"
+              className="grid grid-cols-2 p-1 rounded-xl bg-stone-100 border border-[#e4e0d6] text-xs"
+            >
+              {([
+                { id: 'cover', label: 'Fill frame' },
+                { id: 'contain', label: 'Fit whole photo' },
+              ] as Array<{ id: PhotoFitMode; label: string }>).map((opt) => {
+                const active = (settings.photoFit ?? 'cover') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onPhotoFitChange(opt.id)}
+                    className={`min-h-8 px-2 rounded-lg font-medium inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
+                      active
+                        ? 'bg-[#18181b] text-white shadow-2xs'
+                        : 'text-[#524d47] hover:text-[#18181b]'
+                    }`}
+                  >
+                    {opt.id === 'cover' ? (
+                      <Maximize2 className="w-3 h-3 shrink-0" />
+                    ) : (
+                      <Minimize2 className="w-3 h-3 shrink-0" />
+                    )}
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 

@@ -72,6 +72,7 @@ export interface MonthData {
 export type PaperThemeId = 'gallery' | 'linen' | 'midnight' | 'sage';
 export type PageFormatId = 'mobile' | 'digital' | 'portrait' | 'landscape';
 export type LandscapeFrameRatio = '9:16' | '4:5';
+export type PhotoFitMode = 'cover' | 'contain';
 export type WeekStart = 0 | 1; // 0 = Sunday, 1 = Monday
 export type BackdropStyle = 'none' | 'splash' | 'brush';
 
@@ -81,6 +82,7 @@ export interface CalendarSettings {
   theme: PaperThemeId;
   format: PageFormatId;
   landscapeFrame?: LandscapeFrameRatio;
+  photoFit?: PhotoFitMode;
   weekStart: WeekStart;
   includeCover: boolean;
   showWeekNumbers: boolean;

@@ -165,6 +165,7 @@ export const DEFAULT_SETTINGS: CalendarSettings = {
   theme: 'gallery',
   format: 'mobile',
   landscapeFrame: '9:16',
+  photoFit: 'cover',
   weekStart: 0,
   includeCover: true,
   showWeekNumbers: false,
