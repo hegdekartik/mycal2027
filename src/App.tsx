@@ -554,10 +554,11 @@ export function App() {
         monthsFilled={monthsFilled}
       />
 
-      <main
-        id="main-content"
-        className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8"
-      >
+      <div className="flex-1 flex flex-col px-safe">
+        <main
+          id="main-content"
+          className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8"
+        >
         {activeTab === 'curate' ? (
           <CurateView
             months={months}
@@ -611,10 +612,13 @@ export function App() {
             exportStatus={exportStatus}
           />
         )}
-      </main>
+        </main>
+      </div>
 
-      <footer className="border-t border-[#e4e0d6]/75 py-5 px-4 text-center text-xs text-[#666058]">
-        myCal 2027 · 100% private, browser-based photo calendar &amp; digital memory keeper
+      <footer className="border-t border-[#e4e0d6]/75 pt-5 pb-safe px-4 text-center text-xs text-[#666058]">
+        <div className="px-safe">
+          myCal 2027 · 100% private, browser-based photo calendar &amp; digital memory keeper
+        </div>
       </footer>
 
       {/* Month Collage Editor Modal */}
@@ -688,14 +692,14 @@ export function App() {
           key={toast.id}
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pl-4 pr-2.5 py-2 rounded-full bg-[#18181b] text-white text-xs sm:text-sm font-medium shadow-2xl border border-white/10 flex items-center gap-2.5 max-w-[94vw] animate-toast-in"
+          className="fixed bottom-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] left-1/2 -translate-x-1/2 z-50 pl-4 pr-1.5 sm:pr-2.5 py-2 rounded-2xl sm:rounded-full bg-[#18181b] text-white text-xs sm:text-sm font-medium shadow-2xl border border-white/10 flex items-center gap-2 sm:gap-2.5 w-max max-w-[min(calc(100vw-1.5rem-env(safe-area-inset-left)-env(safe-area-inset-right)),36rem)] sm:max-w-[94vw] animate-toast-in"
         >
-          <span className="truncate">{toast.message}</span>
+          <span className="leading-snug min-w-0 sm:truncate">{toast.message}</span>
           {toast.onUndo && (
             <button
               type="button"
               onClick={toast.onUndo}
-              className="px-2.5 py-1 rounded-full bg-white text-[#18181b] text-xs font-semibold hover:bg-stone-100 inline-flex items-center gap-1 shrink-0 transition-colors"
+              className="min-h-10 sm:min-h-0 px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-full bg-white text-[#18181b] text-xs font-semibold hover:bg-stone-100 inline-flex items-center gap-1 shrink-0 transition-colors"
             >
               <Undo2 className="w-3 h-3" />
               {toast.undoLabel ?? 'Undo'}
@@ -708,7 +712,7 @@ export function App() {
               setToast(null);
               flushPendingRevokes();
             }}
-            className="w-6 h-6 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/15 shrink-0 transition-colors"
+            className="w-10 h-10 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/15 shrink-0 transition-colors"
           >
             <X className="w-3.5 h-3.5" />
           </button>

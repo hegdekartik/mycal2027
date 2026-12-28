@@ -19,8 +19,13 @@
     background-color: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    color-scheme: light;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-x: none;
     scroll-behavior: smooth;
   }
 
@@ -33,6 +38,12 @@
       var(--color-paper);
     color: var(--color-ink);
     overflow-x: clip;
+    overscroll-behavior-x: none;
+  }
+
+  /* Prevent background page scroll-chaining while a modal dialog is open */
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
 
   button,
@@ -74,35 +85,43 @@
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }
+
+  /* Native <dialog> modal scroll containment & styling (layered so max-w-* utilities win on desktop) */
+  dialog:modal {
+    overscroll-behavior: contain;
+    margin: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    max-width: min(calc(100vw - 1.25rem - env(safe-area-inset-left) - env(safe-area-inset-right)), 1080px);
+    max-height: min(94dvh, calc(100dvh - 1.25rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 940px);
+    overflow: visible;
+  }
+
+  dialog::backdrop {
+    background-color: rgba(20, 20, 22, 0.56);
+    backdrop-filter: blur(5px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    touch-action: none;
+  }
+
+  dialog[open] {
+    display: flex;
+    flex-direction: column;
+    animation: dialogEnter 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  dialog[open]::backdrop {
+    animation: fadeIn 180ms ease-out;
+  }
 }
 
-/* Native <dialog> modal scroll containment & styling */
-dialog:modal {
-  overscroll-behavior: contain;
-  margin: auto;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  max-width: min(96vw, 1080px);
-  max-height: min(94dvh, 940px);
-  overflow: visible;
-}
-
-dialog::backdrop {
-  background-color: rgba(20, 20, 22, 0.56);
-  backdrop-filter: blur(5px);
-  overflow: hidden;
-  overscroll-behavior: contain;
-}
-
-dialog[open] {
-  display: flex;
-  flex-direction: column;
-  animation: dialogEnter 200ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-dialog[open]::backdrop {
-  animation: fadeIn 180ms ease-out;
+/* Guarantee horizontal margin & safe-area clearance for modals on phone viewports */
+@media (max-width: 479px) {
+  dialog:modal {
+    max-width: calc(100vw - 1.25rem - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
 }
 
 .font-serif {
@@ -132,6 +151,15 @@ dialog[open]::backdrop {
   animation: fadeIn 160ms ease-out;
 }
 
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.px-safe {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
 .pb-safe {
   padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
@@ -139,6 +167,7 @@ dialog[open]::backdrop {
 .drag-handle {
   cursor: grab;
   touch-action: none;
+  -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -187,11 +216,11 @@ dialog[open]::backdrop {
 @keyframes toastEnter {
   from {
     opacity: 0;
-    transform: translate(-50%, 10px) scale(0.97);
+    transform: translateY(10px) scale(0.97);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 

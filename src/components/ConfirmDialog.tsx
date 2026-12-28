@@ -82,17 +82,17 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       onClose={handleClose}
       className="w-full max-w-md"
     >
-      <div className="bg-white rounded-2xl border border-[#e5e2da] shadow-2xl p-6 text-[#18181b]">
-        <div className="flex items-start justify-between gap-4">
-          <h2 id={titleId} className="text-lg font-semibold tracking-tight">
+      <div className="bg-white rounded-2xl border border-[#e5e2da] shadow-2xl p-5 sm:p-6 text-[#18181b] max-h-[min(88dvh,calc(100dvh-2rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)))] overflow-y-auto overscroll-contain">
+        <div className="flex items-start justify-between gap-3 sm:gap-4">
+          <h2 id={titleId} className="text-lg font-semibold leading-snug tracking-tight">
             {title}
           </h2>
-          <form method="dialog">
+          <form method="dialog" className="shrink-0">
             <button
               type="submit"
               value="cancel"
               aria-label="Close dialog"
-              className="w-10 h-10 -mt-2 -mr-2 rounded-full flex items-center justify-center text-[#524d47] hover:bg-stone-100 hover:text-[#18181b] transition-colors"
+              className="w-11 h-11 sm:w-10 sm:h-10 -mt-2.5 -mr-2.5 sm:-mt-2 sm:-mr-2 rounded-full flex items-center justify-center text-[#524d47] hover:bg-stone-100 hover:text-[#18181b] transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -101,19 +101,22 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
         <p className="mt-2 text-sm leading-relaxed text-[#524d47]">{description}</p>
 
-        <form method="dialog" className="mt-6 flex items-center justify-end gap-2.5">
+        <form
+          method="dialog"
+          className="mt-6 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5"
+        >
           <button
             type="submit"
             value="cancel"
             autoFocus
-            className="min-h-11 px-4 rounded-xl border border-[#e5e2da] bg-white text-sm font-medium text-[#18181b] hover:bg-stone-50 transition-colors"
+            className="w-full sm:w-auto min-h-11 px-4 rounded-xl border border-[#e5e2da] bg-white text-sm font-medium text-[#18181b] hover:bg-stone-50 transition-colors"
           >
             {cancelLabel}
           </button>
           <button
             type="submit"
             value="confirm"
-            className={`min-h-11 px-5 rounded-xl text-sm font-semibold text-white transition-colors ${
+            className={`w-full sm:w-auto min-h-11 px-5 rounded-xl text-sm font-semibold text-white transition-colors ${
               destructive
                 ? 'bg-red-600 hover:bg-red-700'
                 : 'bg-[#18181b] hover:bg-zinc-800'
