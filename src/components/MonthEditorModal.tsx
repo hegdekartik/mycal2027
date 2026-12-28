@@ -66,6 +66,9 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
 }) => {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pillsContainerRef = useRef<HTMLDivElement>(null);
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
+  const wasOpenRef = useRef(false);
   const titleId = useId();
 
   const [mobilePane, setMobilePane] = useState<'manage' | 'preview'>('manage');
@@ -94,6 +97,31 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
     setDragPhotoId(null);
     setDragOverIndex(null);
   }, [month?.monthIndex]);
+
+  // Keep active month pill visible inside horizontal strip on mobile
+  useEffect(() => {
+    if (!open || !month) {
+      wasOpenRef.current = false;
+      return;
+    }
+    const container = pillsContainerRef.current;
+    const activePill = container?.querySelector<HTMLButtonElement>('[aria-current="true"]');
+    if (activePill) {
+      activePill.scrollIntoView({
+        behavior: wasOpenRef.current ? 'smooth' : 'auto',
+        block: 'nearest',
+        inline: 'center',
+      });
+    }
+    wasOpenRef.current = true;
+  }, [open, month?.monthIndex]);
+
+  // Scroll modal body back to top when switching mobile tabs
+  useEffect(() => {
+    if (bodyScrollRef.current) {
+      bodyScrollRef.current.scrollTop = 0;
+    }
+  }, [mobilePane]);
 
   // Keyboard navigation between months when not typing
   useEffect(() => {
@@ -196,28 +224,28 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
       {...({ closedby: 'any' } as Record<string, string>)}
       aria-labelledby={titleId}
       onClose={handleClose}
-      className="w-full max-w-5xl"
+      className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-5xl"
     >
-      <div className="bg-[#faf9f6] rounded-3xl border border-[#e4e0d6] shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
+      <div className="bg-[#faf9f6] rounded-2xl sm:rounded-3xl border border-[#e4e0d6] shadow-2xl overflow-hidden flex flex-col max-h-[94dvh] sm:max-h-[92dvh]">
         {/* Header with Prev / Next Month navigation */}
         <div className="bg-white border-b border-[#e4e0d6] shrink-0">
-          <div className="px-4 sm:px-6 py-3.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <div className="px-3 sm:px-6 py-2.5 sm:py-3.5 flex items-center justify-between gap-1.5 sm:gap-2">
+            <div className="flex items-center gap-1 sm:gap-2 min-w-0">
               <button
                 type="button"
                 onClick={() => onNavigateMonth(prevMonth)}
                 aria-label={`Previous month: ${MONTH_NAMES[prevMonth]}`}
                 title={`${MONTH_NAMES[prevMonth]} (←)`}
-                className="w-9 h-9 rounded-xl border border-[#e4e0d6] bg-white flex items-center justify-center text-[#524d47] hover:bg-stone-50 hover:text-[#18181b] transition-colors shrink-0"
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl border border-[#e4e0d6] bg-white flex items-center justify-center text-[#524d47] hover:bg-stone-50 hover:text-[#18181b] transition-colors shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
 
-              <div className="flex items-baseline gap-2 min-w-0 px-1">
-                <h2 id={titleId} className="font-serif font-bold text-xl sm:text-2xl text-[#18181b] leading-none tracking-[-0.02em] truncate">
+              <div className="flex items-baseline gap-1.5 sm:gap-2 min-w-0 px-0.5 sm:px-1">
+                <h2 id={titleId} className="font-serif font-bold text-lg sm:text-2xl text-[#18181b] leading-none tracking-[-0.02em] truncate">
                   {MONTH_NAMES[month.monthIndex]}
                 </h2>
-                <span className="cal-num text-xs sm:text-sm font-medium tracking-[0.04em] text-[#b84d27] shrink-0">
+                <span className="cal-num text-[11px] sm:text-sm font-medium tracking-[0.04em] text-[#b84d27] shrink-0">
                   {YEAR}
                 </span>
                 <span className="hidden md:inline text-xs text-[#666058] tabular-nums shrink-0">
@@ -230,20 +258,22 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                 onClick={() => onNavigateMonth(nextMonth)}
                 aria-label={`Next month: ${MONTH_NAMES[nextMonth]}`}
                 title={`${MONTH_NAMES[nextMonth]} (→)`}
-                className="w-9 h-9 rounded-xl border border-[#e4e0d6] bg-white flex items-center justify-center text-[#524d47] hover:bg-stone-50 hover:text-[#18181b] transition-colors shrink-0"
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-xl border border-[#e4e0d6] bg-white flex items-center justify-center text-[#524d47] hover:bg-stone-50 hover:text-[#18181b] transition-colors shrink-0"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => onDownloadMonthPng(month.monthIndex)}
                 disabled={isDownloadingPng}
-                className="min-h-9 px-3 sm:px-3.5 rounded-xl border border-[#e4e0d6] bg-white text-xs font-medium text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1.5 disabled:opacity-60"
+                aria-label={isDownloadingPng ? 'Saving PNG' : 'Save PNG'}
+                title="Save PNG"
+                className="w-10 h-10 sm:w-auto sm:min-h-9 sm:px-3.5 rounded-xl border border-[#e4e0d6] bg-white text-xs font-medium text-[#18181b] hover:bg-stone-50 inline-flex items-center justify-center gap-1.5 disabled:opacity-60"
               >
-                <Download className="w-3.5 h-3.5" />
+                <Download className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                 <span className="hidden sm:inline">
                   {isDownloadingPng ? 'Saving…' : 'Save PNG'}
                 </span>
@@ -252,7 +282,7 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                 type="button"
                 onClick={handleClose}
                 aria-label="Close month editor"
-                className="w-9 h-9 rounded-full flex items-center justify-center text-[#524d47] hover:bg-stone-100 hover:text-[#18181b] transition-colors"
+                className="w-10 h-10 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-[#524d47] hover:bg-stone-100 hover:text-[#18181b] transition-colors"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -260,7 +290,10 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
           </div>
 
           {/* Quick 12-month pill strip */}
-          <div className="px-4 sm:px-6 pb-2.5 flex items-center gap-1 overflow-x-auto no-scrollbar">
+          <div
+            ref={pillsContainerRef}
+            className="px-3 sm:px-6 pb-3 sm:pb-2.5 flex items-center gap-1.5 sm:gap-1 overflow-x-auto no-scrollbar scroll-px-3"
+          >
             {MONTH_SHORT.map((short, idx) => {
               const active = idx === month.monthIndex;
               const count = photoCountsByMonth[idx] ?? 0;
@@ -270,7 +303,8 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                   type="button"
                   onClick={() => onNavigateMonth(idx)}
                   aria-current={active ? 'true' : undefined}
-                  className={`min-h-7 px-2.5 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 transition-all inline-flex items-center gap-1 ${
+                  aria-label={`${MONTH_NAMES[idx]}${count > 0 ? `, ${count} ${count === 1 ? 'photo' : 'photos'}` : ''}`}
+                  className={`min-h-8 sm:min-h-7 px-3 sm:px-2.5 rounded-full text-xs sm:text-[11px] font-medium whitespace-nowrap shrink-0 transition-all inline-flex items-center gap-1 ${
                     active
                       ? 'bg-[#18181b] text-white'
                       : count > 0
@@ -295,12 +329,12 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
         </div>
 
         {/* Mobile pane switcher (< lg) */}
-        <div className="lg:hidden px-4 pt-3 pb-1 bg-[#faf9f6] shrink-0">
+        <div className="lg:hidden px-3 sm:px-4 pt-2.5 pb-1 bg-[#faf9f6] shrink-0">
           <div className="grid grid-cols-2 p-1 rounded-xl bg-stone-200/70 text-xs font-medium">
             <button
               type="button"
               onClick={() => setMobilePane('manage')}
-              className={`min-h-9 rounded-lg transition-all ${
+              className={`min-h-10 rounded-lg transition-all ${
                 mobilePane === 'manage'
                   ? 'bg-white text-[#18181b] shadow-2xs'
                   : 'text-[#524d47]'
@@ -311,7 +345,7 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
             <button
               type="button"
               onClick={() => setMobilePane('preview')}
-              className={`min-h-9 rounded-lg transition-all ${
+              className={`min-h-10 rounded-lg transition-all ${
                 mobilePane === 'preview'
                   ? 'bg-white text-[#18181b] shadow-2xs'
                   : 'text-[#524d47]'
@@ -323,7 +357,10 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6">
+        <div
+          ref={bodyScrollRef}
+          className="flex-1 overflow-y-auto overscroll-contain px-3 sm:px-6 pt-3 sm:pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-6 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-6"
+        >
           {/* Left: Live calendar preview + caption & layout */}
           <div
             className={`lg:col-span-6 xl:col-span-7 space-y-4 ${
@@ -342,7 +379,8 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
               </div>
               {photos.length > 0 && (
                 <p className="text-[11px] text-center text-[#666058]">
-                  Click any photo above to crop or rotate
+                  <span className="sm:hidden">Tap</span>
+                  <span className="hidden sm:inline">Click</span> any photo above to crop or rotate
                 </p>
               )}
 
@@ -418,12 +456,36 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                         key={opt.id}
                         type="button"
                         onClick={() => onUpdateMonth(month.monthIndex, { layoutId: opt.id })}
-                        className={`min-h-9 px-2.5 rounded-xl border text-xs font-medium transition-all ${
+                        className={`min-h-10 px-2.5 rounded-xl border text-xs font-medium transition-all inline-flex items-center gap-1.5 ${
                           active
                             ? 'border-[#18181b] bg-[#18181b] text-white'
                             : 'border-[#e4e0d6] bg-white text-[#524d47]'
                         }`}
                       >
+                        <span
+                          className="relative w-6 h-4 block rounded-[2px] overflow-hidden shrink-0"
+                          aria-hidden="true"
+                        >
+                          {opt.rects.map((r, idx) => (
+                            <span
+                              key={idx}
+                              style={{
+                                position: 'absolute',
+                                left: `${r.x * 100}%`,
+                                top: `${r.y * 100}%`,
+                                width: `${r.w * 100}%`,
+                                height: `${r.h * 100}%`,
+                                padding: '0.5px',
+                              }}
+                            >
+                              <span
+                                className={`block w-full h-full rounded-[1px] ${
+                                  active ? 'bg-white/85' : 'bg-stone-300'
+                                }`}
+                              />
+                            </span>
+                          ))}
+                        </span>
                         {opt.label}
                       </button>
                     );
@@ -441,7 +503,7 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="min-h-9 px-3 rounded-xl bg-[#18181b] text-white text-xs font-semibold hover:bg-zinc-800 inline-flex items-center gap-1.5 transition-colors"
+                  className="min-h-10 sm:min-h-9 px-3.5 sm:px-3 rounded-xl bg-[#18181b] text-white text-xs font-semibold hover:bg-zinc-800 inline-flex items-center gap-1.5 transition-colors shrink-0"
                 >
                   <ImagePlus className="w-3.5 h-3.5" />
                   Add photos
@@ -521,7 +583,7 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                           setDragPhotoId(null);
                           setDragOverIndex(null);
                         }}
-                        className={`bg-white rounded-2xl border p-2.5 flex items-center gap-2.5 shadow-2xs transition-all ${
+                        className={`bg-white rounded-2xl border p-2.5 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-2.5 shadow-2xs transition-all ${
                           isDraggedOver
                             ? 'border-[#18181b] ring-2 ring-[#18181b]/15 -translate-y-0.5'
                             : dragPhotoId === photo.id
@@ -529,163 +591,238 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                             : 'border-[#e4e0d6]'
                         }`}
                       >
-                        {/* Drag handle */}
-                        {photos.length > 1 && (
-                          <span
-                            aria-hidden="true"
-                            className="hidden sm:flex items-center justify-center text-stone-400 hover:text-stone-600 drag-handle shrink-0"
-                            title="Drag to reorder"
-                          >
-                            <GripVertical className="w-4 h-4" />
-                          </span>
-                        )}
-
-                        {/* Cropped thumbnail matching live preview */}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onOpenCrop(
-                              photo,
-                              slotAspect,
-                              `${MONTH_NAMES[month.monthIndex]} · Photo ${idx + 1}`
-                            )
-                          }
-                          style={{ aspectRatio: String(Math.max(0.75, Math.min(1.4, slotAspect))) }}
-                          className="relative w-16 rounded-xl overflow-hidden bg-stone-100 shrink-0 group ring-1 ring-black/6"
-                          aria-label={`Crop photo ${idx + 1}`}
-                        >
-                          <CollageImage photo={photo} />
-                          <span className="absolute inset-0 bg-black/0 group-hover:bg-black/38 transition-colors flex items-center justify-center">
-                            <Crop className="w-4 h-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
-                          </span>
-                        </button>
-
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center flex-wrap gap-1">
-                            <span className="text-xs font-semibold text-[#18181b]">
-                              Photo {idx + 1}
+                        {/* Top row on mobile / full row on sm+ */}
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          {/* Drag handle */}
+                          {photos.length > 1 && (
+                            <span
+                              aria-hidden="true"
+                              className="hidden sm:flex items-center justify-center text-stone-400 hover:text-stone-600 drag-handle shrink-0"
+                              title="Drag to reorder"
+                            >
+                              <GripVertical className="w-4 h-4" />
                             </span>
-                            {isHero && (
-                              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[10px] font-semibold">
-                                <Star className="w-2.5 h-2.5 fill-amber-500 text-amber-600" />
-                                Hero
-                              </span>
-                            )}
-                            {isFace && (
-                              <span
-                                title={`Face detected (${photo.crop.faceCount})`}
-                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-medium"
-                              >
-                                <ScanFace className="w-2.5 h-2.5" />
-                                Face
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-[#666058] truncate">{photo.fileName}</p>
+                          )}
 
-                          <div className="mt-1.5 flex items-center flex-wrap gap-1.5">
+                          {/* Cropped thumbnail matching live preview */}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenCrop(
+                                photo,
+                                slotAspect,
+                                `${MONTH_NAMES[month.monthIndex]} · Photo ${idx + 1}`
+                              )
+                            }
+                            style={{ aspectRatio: String(Math.max(0.75, Math.min(1.4, slotAspect))) }}
+                            className="relative w-14 sm:w-16 rounded-xl overflow-hidden bg-stone-100 shrink-0 group ring-1 ring-black/6"
+                            aria-label={`Crop photo ${idx + 1}`}
+                          >
+                            <CollageImage photo={photo} />
+                            <span className="hidden sm:flex absolute inset-0 bg-black/0 group-hover:bg-black/38 transition-colors items-center justify-center">
+                              <Crop className="w-4 h-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className="sm:hidden absolute bottom-1 right-1 w-5 h-5 rounded-md bg-black/55 text-white flex items-center justify-center backdrop-blur-[2px]"
+                            >
+                              <Crop className="w-2.5 h-2.5" />
+                            </span>
+                          </button>
+
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center flex-wrap gap-1">
+                              <span className="text-xs font-semibold text-[#18181b]">
+                                Photo {idx + 1}
+                              </span>
+                              {isHero && (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[10px] font-semibold">
+                                  <Star className="w-2.5 h-2.5 fill-amber-500 text-amber-600" />
+                                  Hero
+                                </span>
+                              )}
+                              {isFace && (
+                                <span
+                                  title={`Face detected (${photo.crop.faceCount})`}
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-medium"
+                                >
+                                  <ScanFace className="w-2.5 h-2.5" />
+                                  Face
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-[#666058] truncate">{photo.fileName}</p>
+
+                            {/* Desktop inline actions */}
+                            <div className="hidden sm:flex mt-1.5 items-center flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onOpenCrop(
+                                    photo,
+                                    slotAspect,
+                                    `${MONTH_NAMES[month.monthIndex]} · Photo ${idx + 1}`
+                                  )
+                                }
+                                className="h-7 px-2 rounded-lg border border-[#e4e0d6] text-[11px] font-medium text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1"
+                              >
+                                <Crop className="w-3 h-3" />
+                                Crop
+                              </button>
+
+                              <select
+                                aria-label={`Move photo ${idx + 1} to another month`}
+                                value={photo.monthIndex}
+                                onChange={(e) => {
+                                  const nextM = Number(e.target.value);
+                                  if (nextM !== photo.monthIndex) {
+                                    onMovePhotoToMonth(photo.id, nextM);
+                                    setAnnounce(`Moved photo to ${MONTH_NAMES[nextM]}`);
+                                  }
+                                }}
+                                className="h-7 pl-2 pr-1 rounded-lg border border-[#e4e0d6] bg-white text-[11px] font-medium text-[#524d47] hover:text-[#18181b]"
+                              >
+                                {MONTH_SHORT.map((short, mIdx) => (
+                                  <option key={short} value={mIdx}>
+                                    {short}
+                                  </option>
+                                ))}
+                              </select>
+
+                              {isHeroLayout && idx > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onReorderPhoto(month.monthIndex, photo.id, 0);
+                                    setAnnounce(`Set photo ${idx + 1} as hero`);
+                                  }}
+                                  title="Promote to hero slot"
+                                  className="h-7 px-2 rounded-lg border border-amber-200 bg-amber-50/70 text-[11px] font-medium text-amber-900 hover:bg-amber-100 inline-flex items-center gap-1"
+                                >
+                                  <Star className="w-2.5 h-2.5" />
+                                  Hero
+                                </button>
+                              )}
+
+                              {hasExifMismatch && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onMovePhotoToMonth(photo.id, photo.exifMonth!);
+                                    setAnnounce(`Moved photo to ${MONTH_NAMES[photo.exifMonth!]}`);
+                                  }}
+                                  className="h-7 px-2 rounded-lg bg-stone-100 hover:bg-stone-200/80 text-[10px] font-medium text-[#524d47] transition-colors"
+                                >
+                                  Taken {MONTH_SHORT[photo.exifMonth!]} → Move
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Accessible reorder & delete controls */}
+                          <div className="flex sm:flex-col items-center gap-1 sm:gap-0.5 shrink-0">
+                            {photos.length > 1 && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={idx === 0}
+                                  aria-label={`Move photo ${idx + 1} earlier`}
+                                  onClick={() => {
+                                    onMovePhotoOrder(month.monthIndex, photo.id, -1);
+                                    setAnnounce(`Moved photo ${idx + 1} to position ${idx}`);
+                                  }}
+                                  className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#524d47] hover:bg-stone-100 disabled:opacity-25"
+                                >
+                                  <ArrowUp className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={idx === photos.length - 1}
+                                  aria-label={`Move photo ${idx + 1} later`}
+                                  onClick={() => {
+                                    onMovePhotoOrder(month.monthIndex, photo.id, 1);
+                                    setAnnounce(`Moved photo ${idx + 1} to position ${idx + 2}`);
+                                  }}
+                                  className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#524d47] hover:bg-stone-100 disabled:opacity-25"
+                                >
+                                  <ArrowDown className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                                </button>
+                              </>
+                            )}
                             <button
                               type="button"
-                              onClick={() =>
-                                onOpenCrop(
-                                  photo,
-                                  slotAspect,
-                                  `${MONTH_NAMES[month.monthIndex]} · Photo ${idx + 1}`
-                                )
-                              }
-                              className="h-8 sm:h-7 px-2.5 sm:px-2 rounded-lg border border-[#e4e0d6] text-[11px] font-medium text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1"
+                              aria-label={`Remove photo ${idx + 1}`}
+                              onClick={() => onDeletePhoto(photo.id)}
+                              className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#666058] hover:bg-red-50 hover:text-red-600 transition-colors"
                             >
-                              <Crop className="w-3 h-3" />
-                              Crop
+                              <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                             </button>
-
-                            <select
-                              aria-label={`Move photo ${idx + 1} to another month`}
-                              value={photo.monthIndex}
-                              onChange={(e) => {
-                                const nextM = Number(e.target.value);
-                                if (nextM !== photo.monthIndex) {
-                                  onMovePhotoToMonth(photo.id, nextM);
-                                  setAnnounce(`Moved photo to ${MONTH_NAMES[nextM]}`);
-                                }
-                              }}
-                              className="h-8 sm:h-7 pl-2 pr-1 rounded-lg border border-[#e4e0d6] bg-white text-[11px] font-medium text-[#524d47] hover:text-[#18181b]"
-                            >
-                              {MONTH_SHORT.map((short, mIdx) => (
-                                <option key={short} value={mIdx}>
-                                  {short}
-                                </option>
-                              ))}
-                            </select>
-
-                            {isHeroLayout && idx > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onReorderPhoto(month.monthIndex, photo.id, 0);
-                                  setAnnounce(`Set photo ${idx + 1} as hero`);
-                                }}
-                                title="Promote to hero slot"
-                                className="h-8 sm:h-7 px-2 rounded-lg border border-amber-200 bg-amber-50/70 text-[11px] font-medium text-amber-900 hover:bg-amber-100 inline-flex items-center gap-1"
-                              >
-                                <Star className="w-2.5 h-2.5" />
-                                Hero
-                              </button>
-                            )}
-
-                            {hasExifMismatch && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onMovePhotoToMonth(photo.id, photo.exifMonth!);
-                                  setAnnounce(`Moved photo to ${MONTH_NAMES[photo.exifMonth!]}`);
-                                }}
-                                className="h-8 sm:h-7 px-2 rounded-lg bg-stone-100 hover:bg-stone-200/80 text-[10px] font-medium text-[#524d47] transition-colors"
-                              >
-                                Taken {MONTH_SHORT[photo.exifMonth!]} → Move
-                              </button>
-                            )}
                           </div>
                         </div>
 
-                        {/* Accessible reorder & delete controls */}
-                        <div className="flex flex-col items-center gap-0.5 shrink-0">
-                          {photos.length > 1 && (
-                            <>
-                              <button
-                                type="button"
-                                disabled={idx === 0}
-                                aria-label={`Move photo ${idx + 1} earlier`}
-                                onClick={() => {
-                                  onMovePhotoOrder(month.monthIndex, photo.id, -1);
-                                  setAnnounce(`Moved photo ${idx + 1} to position ${idx}`);
-                                }}
-                                className="w-8 h-8 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#524d47] hover:bg-stone-100 disabled:opacity-25"
-                              >
-                                <ArrowUp className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={idx === photos.length - 1}
-                                aria-label={`Move photo ${idx + 1} later`}
-                                onClick={() => {
-                                  onMovePhotoOrder(month.monthIndex, photo.id, 1);
-                                  setAnnounce(`Moved photo ${idx + 1} to position ${idx + 2}`);
-                                }}
-                                className="w-8 h-8 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#524d47] hover:bg-stone-100 disabled:opacity-25"
-                              >
-                                <ArrowDown className="w-3.5 h-3.5" />
-                              </button>
-                            </>
-                          )}
+                        {/* Mobile full-width action row for comfortable tap targets */}
+                        <div className="flex sm:hidden items-center flex-wrap gap-1.5 pt-2 border-t border-[#f0ede6]">
                           <button
                             type="button"
-                            aria-label={`Remove photo ${idx + 1}`}
-                            onClick={() => onDeletePhoto(photo.id)}
-                            className="w-8 h-8 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-[#666058] hover:bg-red-50 hover:text-red-600 transition-colors"
+                            onClick={() =>
+                              onOpenCrop(
+                                photo,
+                                slotAspect,
+                                `${MONTH_NAMES[month.monthIndex]} · Photo ${idx + 1}`
+                              )
+                            }
+                            className="min-h-9 px-3 rounded-lg border border-[#e4e0d6] bg-[#faf9f6] text-xs font-medium text-[#18181b] hover:bg-stone-100 inline-flex items-center gap-1.5"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Crop className="w-3.5 h-3.5" />
+                            Crop
                           </button>
+
+                          <select
+                            aria-label={`Move photo ${idx + 1} to another month`}
+                            value={photo.monthIndex}
+                            onChange={(e) => {
+                              const nextM = Number(e.target.value);
+                              if (nextM !== photo.monthIndex) {
+                                onMovePhotoToMonth(photo.id, nextM);
+                                setAnnounce(`Moved photo to ${MONTH_NAMES[nextM]}`);
+                              }
+                            }}
+                            className="min-h-9 pl-2.5 pr-1.5 rounded-lg border border-[#e4e0d6] bg-[#faf9f6] text-base font-medium text-[#524d47]"
+                          >
+                            {MONTH_SHORT.map((short, mIdx) => (
+                              <option key={short} value={mIdx}>
+                                {short}
+                              </option>
+                            ))}
+                          </select>
+
+                          {isHeroLayout && idx > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onReorderPhoto(month.monthIndex, photo.id, 0);
+                                setAnnounce(`Set photo ${idx + 1} as hero`);
+                              }}
+                              title="Promote to hero slot"
+                              className="min-h-9 px-2.5 rounded-lg border border-amber-200 bg-amber-50/70 text-xs font-medium text-amber-900 hover:bg-amber-100 inline-flex items-center gap-1"
+                            >
+                              <Star className="w-3 h-3" />
+                              Set Hero
+                            </button>
+                          )}
+
+                          {hasExifMismatch && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onMovePhotoToMonth(photo.id, photo.exifMonth!);
+                                setAnnounce(`Moved photo to ${MONTH_NAMES[photo.exifMonth!]}`);
+                              }}
+                              className="min-h-9 px-2.5 rounded-lg bg-stone-100 hover:bg-stone-200/80 text-xs font-medium text-[#524d47] transition-colors"
+                            >
+                              Taken {MONTH_SHORT[photo.exifMonth!]} → Move
+                            </button>
+                          )}
                         </div>
                       </li>
                     );
@@ -726,12 +863,16 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                     Highlight Personal Dates
                   </p>
                 </div>
-                <form onSubmit={handleAddSpecialDate} className="flex items-center gap-2" noValidate>
+                <form
+                  onSubmit={handleAddSpecialDate}
+                  className="flex flex-wrap sm:flex-nowrap items-center gap-2"
+                  noValidate
+                >
                   <select
                     value={newDay}
                     onChange={(e) => setNewDay(e.target.value)}
                     aria-label="Day of month"
-                    className="w-[72px] min-h-11 sm:min-h-10 px-2 rounded-xl border border-[#e4e0d6] bg-[#faf9f6] text-base sm:text-sm tabular-nums text-[#18181b] font-medium"
+                    className="w-[74px] min-h-11 sm:min-h-10 px-2 rounded-xl border border-[#e4e0d6] bg-[#faf9f6] text-base sm:text-sm tabular-nums text-[#18181b] font-medium shrink-0"
                   >
                     {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => (
                       <option key={d} value={d}>
@@ -749,14 +890,15 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                     placeholder="Birthday, anniversary, trip note…"
                     aria-label="Date label"
                     aria-invalid={Boolean(dateError)}
-                    className="flex-1 min-w-0 min-h-11 sm:min-h-10 px-3 rounded-xl border border-[#e4e0d6] bg-[#faf9f6] text-base sm:text-sm text-[#18181b] focus:border-[#18181b] focus:bg-white transition-colors"
+                    className="flex-1 min-w-[160px] min-h-11 sm:min-h-10 px-3 rounded-xl border border-[#e4e0d6] bg-[#faf9f6] text-base sm:text-sm text-[#18181b] focus:border-[#18181b] focus:bg-white transition-colors"
                   />
                   <button
                     type="submit"
-                    className="min-h-11 sm:min-h-10 px-3.5 rounded-xl bg-[#18181b] text-white text-xs font-semibold hover:bg-zinc-800 inline-flex items-center gap-1 shrink-0"
+                    className="w-full sm:w-auto min-h-11 sm:min-h-10 px-3.5 rounded-xl bg-[#18181b] text-white text-sm sm:text-xs font-semibold hover:bg-zinc-800 inline-flex items-center justify-center gap-1.5 sm:gap-1 shrink-0"
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add
+                    <Plus className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                    <span className="sm:hidden">Add date</span>
+                    <span className="hidden sm:inline">Add</span>
                   </button>
                 </form>
 
@@ -780,7 +922,7 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                             setNewLabel(sd.label);
                           }}
                           title="Click to edit this date"
-                          className="text-left hover:underline leading-snug break-words min-w-0"
+                          className="text-left hover:underline leading-snug break-words min-w-0 py-0.5 sm:py-0"
                         >
                           <strong className="tabular-nums mr-1">
                             {MONTH_SHORT[month.monthIndex]} {sd.day}:
@@ -795,9 +937,9 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                               specialDates: month.specialDates.filter((x) => x.day !== sd.day),
                             })
                           }
-                          className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-amber-700 hover:bg-amber-200/60 hover:text-red-700 transition-colors"
+                          className="w-7 h-7 sm:w-5 sm:h-5 rounded-full flex items-center justify-center shrink-0 text-amber-700 hover:bg-amber-200/60 hover:text-red-700 transition-colors"
                         >
-                          <X className="w-3 h-3" />
+                          <X className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                         </button>
                       </span>
                     ))}
