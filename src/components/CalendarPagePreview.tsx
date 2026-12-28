@@ -164,7 +164,10 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
     : grid.weeks.length === 6
     ? '2.9cqw'
     : '3.2cqw';
-  const legendSize = isMobile ? '2.35cqw' : isLandscape4x5 ? '1.15cqw' : isLandscape ? '1.3cqw' : '1.65cqw';
+  const totalLegendChars = specialDates.reduce((sum, sd) => sum + sd.label.trim().length + 4, 0);
+  const legendScale = totalLegendChars > 180 ? 0.8 : totalLegendChars > 90 ? 0.9 : 1;
+  const baseLegendCqw = isMobile ? 2.5 : isLandscape4x5 ? 1.25 : isLandscape ? 1.4 : 1.75;
+  const legendSize = `${(baseLegendCqw * legendScale).toFixed(2)}cqw`;
 
   return (
     <div
@@ -480,32 +483,30 @@ export const CalendarPagePreview: React.FC<CalendarPagePreviewProps> = React.mem
               style={{
                 paddingTop: isMobile ? '2.4cqw' : isLandscape ? '1.1cqw' : '1.5cqw',
                 columnGap: isMobile ? '3.2cqw' : isLandscape ? '1.6cqw' : '2.2cqw',
-                rowGap: isMobile ? '1.1cqw' : isLandscape ? '0.5cqw' : '0.7cqw',
+                rowGap: isMobile ? '1.2cqw' : isLandscape ? '0.6cqw' : '0.8cqw',
               }}
             >
               {specialDates.map((sd) => (
                 <span
                   key={sd.day}
-                  className="inline-flex items-center leading-[1.25] min-w-0"
+                  className="leading-[1.32] break-words max-w-full"
                   style={{ fontSize: legendSize }}
                 >
                   <span
                     aria-hidden="true"
-                    className="rounded-full shrink-0"
+                    className="inline-block rounded-full align-middle"
                     style={{
-                      width: '0.55em',
-                      height: '0.55em',
-                      marginRight: '0.45em',
+                      width: '0.46em',
+                      height: '0.46em',
+                      marginRight: '0.4em',
+                      marginBottom: '0.12em',
                       backgroundColor: theme.accent,
                     }}
                   />
-                  <span className="cal-num font-semibold shrink-0" style={{ color: theme.accent }}>
+                  <span className="cal-num font-semibold" style={{ color: theme.accent }}>
                     {sd.day}:
-                  </span>
-                  <span
-                    className="font-normal"
-                    style={{ color: theme.ink, marginLeft: '0.32em' }}
-                  >
+                  </span>{' '}
+                  <span className="font-normal" style={{ color: theme.ink }}>
                     {sd.label.trim()}
                   </span>
                 </span>

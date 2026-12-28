@@ -346,9 +346,10 @@ export async function renderMonthCanvas(
     specialMap.set(sd.day, sd.label.trim());
   }
 
-  const legendFontSize = Math.round(
-    format.width * (isMobile ? 0.0235 : isLandscape4x5 ? 0.0115 : isLandscape ? 0.013 : 0.0165)
-  );
+  const totalLegendChars = specialDates.reduce((sum, sd) => sum + sd.label.trim().length + 4, 0);
+  const legendScale = totalLegendChars > 180 ? 0.8 : totalLegendChars > 90 ? 0.9 : 1;
+  const baseLegendRatio = isMobile ? 0.025 : isLandscape4x5 ? 0.0125 : isLandscape ? 0.014 : 0.0175;
+  const legendFontSize = Math.round(format.width * baseLegendRatio * legendScale);
   const legendPadTop = Math.round(
     format.width * (isMobile ? 0.024 : isLandscape ? 0.011 : 0.015)
   );
@@ -356,45 +357,78 @@ export async function renderMonthCanvas(
     format.width * (isMobile ? 0.032 : isLandscape ? 0.016 : 0.022)
   );
   const legendRowGap = Math.round(
-    format.width * (isMobile ? 0.011 : isLandscape ? 0.005 : 0.007)
+    format.width * (isMobile ? 0.012 : isLandscape ? 0.006 : 0.008)
   );
-  const legendLineH = Math.round(legendFontSize * 1.25);
-  const dotSize = Math.round(legendFontSize * 0.55);
-  const dotGap = Math.round(legendFontSize * 0.45);
-  const labelGap = Math.round(legendFontSize * 0.32);
+  const legendLineH = Math.round(legendFontSize * 1.32);
+  const dotSize = Math.round(legendFontSize * 0.46);
+  const dotGap = Math.round(legendFontSize * 0.4);
+  const labelGap = Math.round(legendFontSize * 0.28);
 
-  type LegendItemLayout = {
-    dayText: string;
-    labelText: string;
-    dayW: number;
-    labelW: number;
-    totalW: number;
-  };
-  const legendLines: LegendItemLayout[][] = [];
+  type LegendToken =
+    | { kind: 'prefix'; text: string; day: number }
+    | { kind: 'word'; text: string };
+  type LegendRun = { x: number; y: number; text: string; bold?: boolean; dot?: boolean };
+
+  const legendLines: LegendRun[][] = [];
 
   if (specialDates.length > 0) {
-    let currentLine: LegendItemLayout[] = [];
-    let currentX = 0;
+    // Flow items inline across lines; if a long item doesn't fit on the current line, wrap word-by-word
+    let cursorX = 0;
+    let lineIdx = 0;
+    const ensureLine = (idx: number) => {
+      while (legendLines.length <= idx) legendLines.push([]);
+      return legendLines[idx];
+    };
 
     for (const sd of specialDates) {
       const dayText = `${sd.day}:`;
-      const labelText = sd.label.trim();
+      const words = sd.label.trim().split(/\s+/).filter(Boolean);
       ctx.font = `600 ${legendFontSize}px "DM Sans", system-ui, sans-serif`;
       const dayW = ctx.measureText(dayText).width;
-      ctx.font = `400 ${legendFontSize}px "DM Sans", system-ui, sans-serif`;
-      const labelW = ctx.measureText(labelText).width;
-      const totalW = dotSize + dotGap + dayW + labelGap + labelW;
+      const prefixW = dotSize + dotGap + dayW + labelGap;
 
-      if (currentLine.length > 0 && currentX + legendColGap + totalW > calW) {
-        legendLines.push(currentLine);
-        currentLine = [{ dayText, labelText, dayW, labelW, totalW }];
-        currentX = totalW;
-      } else {
-        currentX = currentLine.length > 0 ? currentX + legendColGap + totalW : totalW;
-        currentLine.push({ dayText, labelText, dayW, labelW, totalW });
+      ctx.font = `400 ${legendFontSize}px "DM Sans", system-ui, sans-serif`;
+      const spaceW = ctx.measureText(' ').width;
+      const fullLabelW = ctx.measureText(words.join(' ')).width;
+      const fullItemW = prefixW + fullLabelW;
+
+      // Start on a new line if this whole item won't fit after the previous one
+      if (cursorX > 0 && cursorX + legendColGap + fullItemW > calW) {
+        lineIdx++;
+        cursorX = 0;
+      } else if (cursorX > 0) {
+        cursorX += legendColGap;
+      }
+
+      const tokens: LegendToken[] = [
+        { kind: 'prefix', text: dayText, day: sd.day },
+        ...words.map((w) => ({ kind: 'word' as const, text: w })),
+      ];
+
+      let placedWord = false;
+      for (const tok of tokens) {
+        if (tok.kind === 'prefix') {
+          const line = ensureLine(lineIdx);
+          line.push({ x: cursorX, y: lineIdx, text: '', dot: true });
+          cursorX += dotSize + dotGap;
+          line.push({ x: cursorX, y: lineIdx, text: tok.text, bold: true });
+          cursorX += dayW + labelGap;
+        } else {
+          ctx.font = `400 ${legendFontSize}px "DM Sans", system-ui, sans-serif`;
+          const wordW = ctx.measureText(tok.text).width;
+          const needSpace = placedWord ? spaceW : 0;
+          if (placedWord && cursorX + needSpace + wordW > calW) {
+            lineIdx++;
+            cursorX = 0;
+          } else {
+            cursorX += needSpace;
+          }
+          ensureLine(lineIdx).push({ x: cursorX, y: lineIdx, text: tok.text });
+          cursorX += wordW;
+          placedWord = true;
+        }
       }
     }
-    if (currentLine.length > 0) legendLines.push(currentLine);
   }
 
   const legendBlockH =
@@ -406,7 +440,9 @@ export async function renderMonthCanvas(
 
   const rowsTop =
     weekdayAreaTop + Math.round(format.width * (isMobile ? 0.032 : isLandscape ? 0.018 : 0.022));
-  const rowsH = Math.max(100, calBottom - legendBlockH - rowsTop);
+  const availCalH = Math.max(120, calBottom - rowsTop);
+  const clampedLegendH = Math.min(legendBlockH, Math.round(availCalH * 0.42));
+  const rowsH = Math.max(100, availCalH - clampedLegendH);
   const rowCount = grid.weeks.length;
   const rowH = rowsH / rowCount;
   const dayFontSize = Math.round(
@@ -490,36 +526,30 @@ export async function renderMonthCanvas(
     });
   });
 
-  // Render highlighted dates legend cleanly below the calendar grid
+  // Render highlighted dates legend cleanly below the calendar grid (multi-line word wrap, zero truncation)
   if (legendLines.length > 0) {
-    let lineY = rowsTop + rowsH + legendPadTop + legendLineH * 0.5;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
 
-    for (const line of legendLines) {
-      let cursorX = calLeft;
-      for (const item of line) {
-        ctx.fillStyle = theme.accent;
-        ctx.beginPath();
-        ctx.arc(cursorX + dotSize / 2, lineY, dotSize / 2, 0, Math.PI * 2);
-        ctx.fill();
-        cursorX += dotSize + dotGap;
-
-        ctx.font = `600 ${legendFontSize}px "DM Sans", system-ui, sans-serif`;
-        ctx.fillStyle = theme.accent;
-        ctx.fillText(item.dayText, cursorX, lineY);
-        cursorX += item.dayW + labelGap;
-
-        ctx.font = `400 ${legendFontSize}px "DM Sans", system-ui, sans-serif`;
-        ctx.fillStyle = theme.ink;
-        ctx.fillText(
-          truncateText(ctx, item.labelText, Math.max(40, calLeft + calW - cursorX)),
-          cursorX,
-          lineY
-        );
-        cursorX += item.labelW + legendColGap;
+    for (let li = 0; li < legendLines.length; li++) {
+      const lineY = rowsTop + rowsH + legendPadTop + li * (legendLineH + legendRowGap) + legendLineH * 0.5;
+      if (lineY - legendLineH * 0.4 > calBottom) break;
+      for (const run of legendLines[li]) {
+        if (run.dot) {
+          ctx.fillStyle = theme.accent;
+          ctx.beginPath();
+          ctx.arc(calLeft + run.x + dotSize / 2, lineY, dotSize / 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (run.bold) {
+          ctx.font = `600 ${legendFontSize}px "DM Sans", system-ui, sans-serif`;
+          ctx.fillStyle = theme.accent;
+          ctx.fillText(run.text, calLeft + run.x, lineY);
+        } else {
+          ctx.font = `400 ${legendFontSize}px "DM Sans", system-ui, sans-serif`;
+          ctx.fillStyle = theme.ink;
+          ctx.fillText(run.text, calLeft + run.x, lineY);
+        }
       }
-      lineY += legendLineH + legendRowGap;
     }
   }
 

@@ -725,11 +725,6 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                     <CalendarPlus className="w-3.5 h-3.5 text-[#b84d27]" />
                     Highlight Personal Dates
                   </p>
-                  {newLabel.length > 0 && (
-                    <span className="text-[11px] tabular-nums text-[#666058]">
-                      {newLabel.length}/24
-                    </span>
-                  )}
                 </div>
                 <form onSubmit={handleAddSpecialDate} className="flex items-center gap-2" noValidate>
                   <select
@@ -746,13 +741,12 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                   </select>
                   <input
                     type="text"
-                    maxLength={24}
                     value={newLabel}
                     onChange={(e) => {
                       setNewLabel(e.target.value);
                       if (dateError) setDateError('');
                     }}
-                    placeholder="Birthday, anniversary…"
+                    placeholder="Birthday, anniversary, trip note…"
                     aria-label="Date label"
                     aria-invalid={Boolean(dateError)}
                     className="flex-1 min-w-0 min-h-11 sm:min-h-10 px-3 rounded-xl border border-[#e4e0d6] bg-[#faf9f6] text-base sm:text-sm text-[#18181b] focus:border-[#18181b] focus:bg-white transition-colors"
@@ -777,7 +771,7 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                     {month.specialDates.map((sd) => (
                       <span
                         key={sd.day}
-                        className="inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-xs text-amber-950"
+                        className="inline-flex items-start gap-1.5 pl-2.5 pr-1.5 py-1.5 rounded-2xl bg-amber-50 border border-amber-200/80 text-xs text-amber-950 max-w-full"
                       >
                         <button
                           type="button"
@@ -786,10 +780,10 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                             setNewLabel(sd.label);
                           }}
                           title="Click to edit this date"
-                          className="inline-flex items-center gap-1 hover:underline text-left"
+                          className="text-left hover:underline leading-snug break-words min-w-0"
                         >
-                          <strong className="tabular-nums">
-                            {MONTH_SHORT[month.monthIndex]} {sd.day}
+                          <strong className="tabular-nums mr-1">
+                            {MONTH_SHORT[month.monthIndex]} {sd.day}:
                           </strong>
                           <span>{sd.label}</span>
                         </button>
@@ -801,7 +795,7 @@ export const MonthEditorModal: React.FC<MonthEditorModalProps> = ({
                               specialDates: month.specialDates.filter((x) => x.day !== sd.day),
                             })
                           }
-                          className="w-5 h-5 rounded-full flex items-center justify-center text-amber-700 hover:bg-amber-200/60 hover:text-red-700 transition-colors"
+                          className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-amber-700 hover:bg-amber-200/60 hover:text-red-700 transition-colors"
                         >
                           <X className="w-3 h-3" />
                         </button>
