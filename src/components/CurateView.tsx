@@ -105,6 +105,10 @@ export const CurateView: React.FC<CurateViewProps> = ({
   const theme = PAPER_THEMES[settings.theme];
   const collageRect = getCollageContainerRect(format, settings.landscapeFrame);
   const gapPx = settings.showGapBorders ? 3 : 0;
+  const gridColsClass =
+    settings.format === 'landscape'
+      ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-7'
+      : 'grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-7';
 
   // Close options popover on outside click / Escape
   useEffect(() => {
@@ -239,14 +243,14 @@ export const CurateView: React.FC<CurateViewProps> = ({
         </div>
 
         {/* Single calm action row + progressive-disclosure Options popover */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 w-full md:w-auto">
           <button
             type="button"
             onClick={() => batchInputRef.current?.click()}
             disabled={Boolean(uploadStatus) || isLoadingNature}
-            className="min-h-11 px-5 rounded-full bg-[#18181b] text-white text-sm font-semibold hover:bg-zinc-800 active:scale-[0.98] transition-all inline-flex items-center gap-2 shadow-sm disabled:opacity-60"
+            className="flex-auto sm:flex-none justify-center min-h-11 px-3 sm:px-5 rounded-full bg-[#18181b] text-white text-[13px] sm:text-sm font-semibold hover:bg-zinc-800 active:scale-[0.98] transition-all inline-flex items-center gap-1.5 sm:gap-2 shadow-sm disabled:opacity-60 whitespace-nowrap"
           >
-            <ImagePlus className="w-4 h-4" />
+            <ImagePlus className="w-4 h-4 shrink-0" />
             Add photos
           </button>
 
@@ -255,24 +259,24 @@ export const CurateView: React.FC<CurateViewProps> = ({
               type="button"
               onClick={onLoadNature}
               disabled={isLoadingNature || Boolean(uploadStatus)}
-              className="min-h-11 px-4 rounded-full border border-[#d6d1c7] bg-white/90 text-sm font-medium text-[#18181b] hover:bg-white hover:border-[#18181b]/40 transition-all inline-flex items-center gap-1.5 disabled:opacity-60"
+              className="flex-auto sm:flex-none justify-center min-h-11 px-3 sm:px-4 rounded-full border border-[#d6d1c7] bg-white/90 text-[13px] sm:text-sm font-medium text-[#18181b] hover:bg-white hover:border-[#18181b]/40 transition-all inline-flex items-center gap-1.5 disabled:opacity-60 whitespace-nowrap"
             >
-              <Leaf className="w-4 h-4 text-emerald-700" />
+              <Leaf className="w-4 h-4 text-emerald-700 shrink-0" />
               {isLoadingNature ? 'Painting…' : 'Nature 2027'}
             </button>
           ) : (
             <button
               type="button"
               onClick={onGoToExport}
-              className="min-h-11 px-4 rounded-full border border-[#d6d1c7] bg-white/90 text-sm font-medium text-[#18181b] hover:bg-white hover:border-[#18181b]/40 transition-all inline-flex items-center gap-1.5"
+              className="flex-auto sm:flex-none justify-center min-h-11 px-3 sm:px-4 rounded-full border border-[#d6d1c7] bg-white/90 text-[13px] sm:text-sm font-medium text-[#18181b] hover:bg-white hover:border-[#18181b]/40 transition-all inline-flex items-center gap-1.5 whitespace-nowrap"
             >
               <span>Preview &amp; Save</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           )}
 
           {/* Options popover (progressive disclosure keeps the canvas serene) */}
-          <div ref={optionsRef} className="relative">
+          <div ref={optionsRef} className="relative shrink-0">
             <button
               type="button"
               onClick={() => setOptionsOpen((v) => !v)}
@@ -292,7 +296,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
             {optionsOpen && (
               <div
                 role="menu"
-                className="absolute right-0 mt-2 w-72 rounded-2xl bg-white border border-[#e4e0d6] shadow-xl p-4 space-y-4 z-30 animate-fade-in"
+                className="absolute right-0 mt-2 w-[min(18.5rem,calc(100vw-2rem))] max-h-[min(75dvh,34rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white border border-[#e4e0d6] shadow-xl p-4 space-y-4 z-30 animate-fade-in"
               >
                 {/* Page format */}
                 <div className="space-y-1.5">
@@ -307,7 +311,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
                           key={id}
                           type="button"
                           onClick={() => onFormatChange(id)}
-                          className={`min-h-8 px-2.5 rounded-lg border text-xs font-medium text-left transition-colors ${
+                          className={`min-h-10 sm:min-h-8 px-2.5 rounded-lg border text-xs font-medium text-left transition-colors ${
                             active
                               ? 'border-[#18181b] bg-[#18181b] text-white'
                               : 'border-[#e4e0d6] bg-[#faf9f6] text-[#524d47] hover:text-[#18181b]'
@@ -331,7 +335,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
                               key={ratio}
                               type="button"
                               onClick={() => onLandscapeFrameChange(ratio)}
-                              className={`min-h-7 rounded-lg font-medium transition-colors ${
+                              className={`min-h-10 sm:min-h-7 rounded-lg font-medium transition-colors whitespace-nowrap ${
                                 selected
                                   ? 'bg-white text-[#18181b] shadow-2xs'
                                   : 'text-[#524d47]'
@@ -354,7 +358,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
                   <div
                     role="group"
                     aria-label="Global photo framing mode"
-                    className="grid grid-cols-2 p-1 rounded-xl bg-stone-100 text-xs"
+                    className="grid grid-cols-2 p-1 rounded-xl bg-stone-100 text-[11px] sm:text-xs"
                   >
                     {([
                       { id: 'cover', label: 'Fill frame' },
@@ -367,7 +371,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
                           type="button"
                           aria-pressed={active}
                           onClick={() => onPhotoFitChange(opt.id)}
-                          className={`min-h-8 px-1.5 rounded-lg font-medium transition-colors whitespace-nowrap ${
+                          className={`min-h-10 sm:min-h-8 px-1.5 rounded-lg font-medium transition-colors whitespace-nowrap ${
                             active
                               ? 'bg-white text-[#18181b] shadow-2xs'
                               : 'text-[#524d47]'
@@ -389,7 +393,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onAssignModeChange('even')}
-                      className={`min-h-8 rounded-lg font-medium transition-colors ${
+                      className={`min-h-10 sm:min-h-8 rounded-lg font-medium transition-colors whitespace-nowrap ${
                         assignMode === 'even'
                           ? 'bg-white text-[#18181b] shadow-2xs'
                           : 'text-[#524d47]'
@@ -400,7 +404,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onAssignModeChange('exif')}
-                      className={`min-h-8 rounded-lg font-medium transition-colors ${
+                      className={`min-h-10 sm:min-h-8 rounded-lg font-medium transition-colors whitespace-nowrap ${
                         assignMode === 'exif'
                           ? 'bg-white text-[#18181b] shadow-2xs'
                           : 'text-[#524d47]'
@@ -420,9 +424,9 @@ export const CurateView: React.FC<CurateViewProps> = ({
                       setOptionsOpen(false);
                       onLoadNature();
                     }}
-                    className="w-full min-h-9 px-3 rounded-xl text-xs font-medium text-emerald-800 bg-emerald-50/70 hover:bg-emerald-50 inline-flex items-center gap-2 transition-colors disabled:opacity-60"
+                    className="w-full min-h-11 sm:min-h-9 px-3 rounded-xl text-xs font-medium text-emerald-800 bg-emerald-50/70 hover:bg-emerald-50 inline-flex items-center gap-2 transition-colors disabled:opacity-60"
                   >
-                    <Leaf className="w-3.5 h-3.5" />
+                    <Leaf className="w-3.5 h-3.5 shrink-0" />
                     {totalPhotos > 0 ? 'Switch to Nature 2027 art' : 'Preview Nature 2027 art'}
                   </button>
 
@@ -433,9 +437,9 @@ export const CurateView: React.FC<CurateViewProps> = ({
                         setOptionsOpen(false);
                         onRequestClearAll();
                       }}
-                      className="w-full min-h-9 px-3 rounded-xl text-xs font-medium text-red-600 hover:bg-red-50 inline-flex items-center gap-2 transition-colors"
+                      className="w-full min-h-11 sm:min-h-9 px-3 rounded-xl text-xs font-medium text-red-600 hover:bg-red-50 inline-flex items-center gap-2 transition-colors"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
                       Clear all photos
                     </button>
                   )}
@@ -473,7 +477,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
         <div
           role="group"
           aria-label="Color wash style"
-          className="inline-flex items-center p-1 rounded-full bg-white/85 border border-[#e4e0d6] shadow-2xs text-xs"
+          className="flex w-full sm:w-auto sm:inline-flex items-center p-1 rounded-full bg-white/85 border border-[#e4e0d6] shadow-2xs text-xs"
         >
           <span className="hidden sm:inline-flex items-center gap-1 pl-2.5 pr-1.5 text-[11px] font-medium text-[#666058]">
             {settings.backdropStyle === 'brush' ? (
@@ -491,7 +495,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onBackdropChange(opt.id)}
-                className={`min-h-8 px-3 rounded-full font-medium transition-all ${
+                className={`flex-1 sm:flex-none min-h-10 sm:min-h-8 px-3 rounded-full font-medium transition-all ${
                   active
                     ? 'bg-[#18181b] text-white shadow-2xs'
                     : 'text-[#524d47] hover:text-[#18181b]'
@@ -509,7 +513,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
       </div>
 
       {/* Serene, airy 12-Month Gallery Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 sm:gap-7">
+      <div className={`grid ${gridColsClass}`}>
         {months.map((month) => {
           const mPhotos = photosByMonth[month.monthIndex];
           const layout = resolveLayout(mPhotos.length, month.layoutId, collageRect.aspect);
@@ -551,7 +555,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
               }}
               onDrop={(e) => handleMonthDrop(e, month.monthIndex)}
               style={cardBgStyle}
-              className={`group relative rounded-[22px] bg-white border transition-all duration-200 overflow-hidden flex flex-col ${
+              className={`group relative rounded-[18px] sm:rounded-[22px] bg-white border transition-all duration-200 overflow-hidden flex flex-col ${
                 isOver
                   ? 'border-[#18181b] ring-2 ring-[#18181b]/20 shadow-xl -translate-y-1'
                   : 'border-[#e4e0d6]/90 hover:border-stone-300 shadow-[0_2px_10px_rgba(24,24,27,0.03)] hover:shadow-[0_14px_34px_-16px_rgba(24,24,27,0.18)] hover:-translate-y-0.5'
@@ -601,10 +605,10 @@ export const CurateView: React.FC<CurateViewProps> = ({
                     aria-label={`Add photos to ${MONTH_NAMES[month.monthIndex]}`}
                     className="w-full h-full flex flex-col items-center justify-center gap-2 text-[#666058] hover:text-[#18181b] hover:bg-[#efede7] transition-colors p-4"
                   >
-                    <span className="font-serif font-normal text-4xl text-stone-300/90 leading-none tracking-tight">
+                    <span className="font-serif font-normal text-3xl sm:text-4xl text-stone-300/90 leading-none tracking-tight">
                       {String(month.monthIndex + 1).padStart(2, '0')}
                     </span>
-                    <span className="text-[11px] font-medium opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity inline-flex items-center gap-1">
+                    <span className="text-[11px] font-medium opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity inline-flex items-center gap-1">
                       <ImagePlus className="w-3.5 h-3.5" />
                       Add photo
                     </span>
@@ -664,16 +668,16 @@ export const CurateView: React.FC<CurateViewProps> = ({
                   })
                 )}
 
-                {/* Quick hover-only add / layout buttons on populated cards (keeps resting grid serene!) */}
+                {/* Quick add / layout buttons on populated cards (visible on touch, hover-revealed on desktop) */}
                 {mPhotos.length > 0 && (
-                  <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                  <div className="absolute top-2 right-2 sm:top-2.5 sm:right-2.5 flex items-center gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                     {layoutOptions.length > 1 && (
                       <button
                         type="button"
                         onClick={() => onCycleLayout(month.monthIndex)}
                         title={`Switch layout (${layout?.label ?? 'Default'})`}
                         aria-label={`Switch collage layout for ${MONTH_NAMES[month.monthIndex]}`}
-                        className="w-8 h-8 rounded-full bg-black/58 text-white hover:bg-black/78 backdrop-blur-xs flex items-center justify-center transition-colors"
+                        className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-black/52 text-white hover:bg-black/78 active:bg-black/80 backdrop-blur-xs flex items-center justify-center transition-colors shadow-xs"
                       >
                         <LayoutGrid className="w-3.5 h-3.5" />
                       </button>
@@ -683,7 +687,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
                       onClick={() => monthInputRefs.current[month.monthIndex]?.click()}
                       title={`Add more photos to ${MONTH_NAMES[month.monthIndex]}`}
                       aria-label={`Add photos to ${MONTH_NAMES[month.monthIndex]}`}
-                      className="w-8 h-8 rounded-full bg-black/58 text-white hover:bg-black/78 backdrop-blur-xs flex items-center justify-center transition-colors"
+                      className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-black/52 text-white hover:bg-black/78 active:bg-black/80 backdrop-blur-xs flex items-center justify-center transition-colors shadow-xs"
                     >
                       <ImagePlus className="w-3.5 h-3.5" />
                     </button>
@@ -707,14 +711,14 @@ export const CurateView: React.FC<CurateViewProps> = ({
               </div>
 
               {/* Whisper-minimal gallery footer */}
-              <div className="relative z-10 px-4 py-3 flex items-center justify-between gap-2">
+              <div className="relative z-10 px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   onClick={() => onOpenMonthEditor(month.monthIndex)}
-                  className="min-w-0 flex-1 text-left flex items-center gap-2 hover:opacity-70 transition-opacity"
+                  className="min-w-0 flex-1 min-h-9 sm:min-h-0 text-left flex items-center gap-1.5 sm:gap-2 hover:opacity-70 transition-opacity"
                   aria-label={`Edit ${MONTH_NAMES[month.monthIndex]}`}
                 >
-                  <span className="font-serif font-semibold text-[19px] text-[#18181b] leading-none truncate">
+                  <span className="font-serif font-semibold text-[15px] sm:text-[19px] text-[#18181b] leading-none truncate">
                     {MONTH_NAMES[month.monthIndex]}
                   </span>
                   {mPhotos.length > 1 && (
@@ -752,7 +756,7 @@ export const CurateView: React.FC<CurateViewProps> = ({
         <button
           type="button"
           onClick={onGoToExport}
-          className="min-h-12 px-8 rounded-full bg-[#18181b] text-white text-sm sm:text-base font-semibold hover:bg-zinc-800 active:scale-[0.98] transition-all shadow-lg inline-flex items-center gap-2.5"
+          className="w-full sm:w-auto justify-center min-h-12 px-8 rounded-full bg-[#18181b] text-white text-sm sm:text-base font-semibold hover:bg-zinc-800 active:scale-[0.98] transition-all shadow-lg inline-flex items-center gap-2.5"
         >
           <span>Preview &amp; Save {YEAR}</span>
           <ArrowRight className="w-4 h-4" />

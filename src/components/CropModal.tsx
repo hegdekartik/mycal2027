@@ -407,11 +407,11 @@ export const CropModal: React.FC<CropModalProps> = ({
       {...({ closedby: 'any' } as Record<string, string>)}
       aria-labelledby={titleId}
       onClose={handleClose}
-      className="w-full max-w-3xl"
+      className="w-[calc(100vw-1rem)] sm:w-[calc(100vw-2rem)] max-w-3xl"
     >
-      <div className="bg-white rounded-3xl border border-[#e4e0d6] shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
+      <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#e4e0d6] shadow-2xl overflow-hidden flex flex-col max-h-[94dvh] sm:max-h-[92dvh]">
         {/* Header */}
-        <div className="px-5 sm:px-6 py-4 border-b border-[#e4e0d6] flex items-center justify-between gap-3">
+        <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-[#e4e0d6] flex items-center justify-between gap-2.5 sm:gap-3 shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h2 id={titleId} className="text-base sm:text-lg font-semibold text-[#18181b] truncate">
@@ -456,7 +456,7 @@ export const CropModal: React.FC<CropModalProps> = ({
         </div>
 
         {/* Interactive crop viewport */}
-        <div className="bg-[#18181b]/95 p-4 sm:p-6 flex flex-col items-center justify-center overflow-hidden flex-1 min-h-[260px]">
+        <div className="bg-[#18181b]/95 px-3 sm:px-6 py-3 sm:py-6 flex flex-col items-center justify-center overflow-hidden flex-1 min-h-[180px] sm:min-h-[260px]">
           <div
             ref={frameRef}
             tabIndex={0}
@@ -468,13 +468,10 @@ export const CropModal: React.FC<CropModalProps> = ({
             onPointerCancel={handlePointerUp}
             style={{
               aspectRatio: String(safeAspect),
-              maxHeight: '48dvh',
-              maxWidth: '100%',
-              width: safeAspect >= 1 ? 'min(100%, 560px)' : 'auto',
-              height: safeAspect < 1 ? 'min(48dvh, 460px)' : 'auto',
+              width: `min(100%, 560px, calc(var(--crop-max-h) * ${safeAspect}))`,
               touchAction: 'none',
             }}
-            className={`relative overflow-hidden rounded-xl shadow-2xl ring-2 ring-white/85 select-none focus-visible:ring-[#2563eb] focus-visible:outline-none ${
+            className={`[--crop-max-h:min(36dvh,340px)] sm:[--crop-max-h:min(48dvh,460px)] relative overflow-hidden rounded-xl shadow-2xl ring-2 ring-white/85 select-none focus-visible:ring-[#2563eb] focus-visible:outline-none ${
               isContain ? 'bg-[#f4f3ef]' : ''
             } ${
               isDragging ? 'cursor-grabbing' : isContain && draft.zoom <= 1.001 ? 'cursor-default' : 'cursor-grab'
@@ -570,21 +567,29 @@ export const CropModal: React.FC<CropModalProps> = ({
                 );
               })}
           </div>
-          <p className="mt-3 text-[11px] text-white/70 text-center">
-            {isContain
-              ? 'Whole photo visible · Adjust Padding for a clean gallery mat around your picture'
-              : 'Drag to pan · Pinch or scroll to zoom · Arrows / R / 0 shortcuts · Output matches this frame'}
+          <p className="mt-2.5 sm:mt-3 text-[11px] text-white/70 text-center">
+            {isContain ? (
+              <>
+                <span className="sm:hidden">Whole photo visible · Adjust Padding for a gallery mat</span>
+                <span className="hidden sm:inline">Whole photo visible · Adjust Padding for a clean gallery mat around your picture</span>
+              </>
+            ) : (
+              <>
+                <span className="sm:hidden">Drag to pan · Pinch to zoom</span>
+                <span className="hidden sm:inline">Drag to pan · Pinch or scroll to zoom · Arrows / R / 0 shortcuts · Output matches this frame</span>
+              </>
+            )}
           </p>
         </div>
 
         {/* Controls footer */}
-        <div className="px-5 sm:px-6 py-4 bg-white border-t border-[#e4e0d6] space-y-3.5 pb-safe">
+        <div className="px-4 sm:px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:py-4 bg-white border-t border-[#e4e0d6] space-y-2.5 sm:space-y-3.5 shrink-0 overflow-y-auto overscroll-contain max-h-[55dvh] sm:max-h-none sm:overflow-visible">
           {/* Fill vs Fit mode toggle + Mat padding slider */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
             <div
               role="group"
               aria-label="Photo framing mode"
-              className="inline-flex items-center p-1 rounded-xl bg-stone-100 border border-[#e4e0d6] text-xs shrink-0 self-start"
+              className="grid grid-cols-2 sm:inline-flex items-center p-1 rounded-xl bg-stone-100 border border-[#e4e0d6] text-xs shrink-0 w-full sm:w-auto sm:self-start"
             >
               <button
                 type="button"
@@ -597,13 +602,13 @@ export const CropModal: React.FC<CropModalProps> = ({
                     source: 'manual',
                   })
                 }
-                className={`min-h-8 px-3 rounded-lg font-medium inline-flex items-center gap-1.5 transition-all ${
+                className={`min-h-10 sm:min-h-8 px-3 rounded-lg font-medium inline-flex items-center justify-center gap-1.5 transition-all ${
                   !isContain
                     ? 'bg-[#18181b] text-white shadow-2xs'
                     : 'text-[#524d47] hover:text-[#18181b]'
                 }`}
               >
-                <Maximize2 className="w-3 h-3" />
+                <Maximize2 className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                 Fill frame
               </button>
               <button
@@ -620,13 +625,13 @@ export const CropModal: React.FC<CropModalProps> = ({
                     source: 'manual',
                   })
                 }
-                className={`min-h-8 px-3 rounded-lg font-medium inline-flex items-center gap-1.5 transition-all ${
+                className={`min-h-10 sm:min-h-8 px-3 rounded-lg font-medium inline-flex items-center justify-center gap-1.5 transition-all ${
                   isContain
                     ? 'bg-[#18181b] text-white shadow-2xs'
                     : 'text-[#524d47] hover:text-[#18181b]'
                 }`}
               >
-                <Minimize2 className="w-3 h-3" />
+                <Minimize2 className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                 Fit whole photo
               </button>
             </div>
@@ -651,7 +656,7 @@ export const CropModal: React.FC<CropModalProps> = ({
                       source: 'manual',
                     })
                   }
-                  className="flex-1 h-2 min-w-0"
+                  className="flex-1 h-8 sm:h-5 min-w-0 appearance-none bg-transparent cursor-pointer touch-none [&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-stone-200 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:w-6 sm:[&::-webkit-slider-thumb]:h-4 sm:[&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:-mt-[9px] sm:[&::-webkit-slider-thumb]:-mt-[5px] [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#18181b] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow-sm [&::-moz-range-track]:h-1.5 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-stone-200 [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:w-6 sm:[&::-moz-range-thumb]:h-4 sm:[&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#18181b] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:shadow-sm"
                 />
                 <span className="text-xs font-medium tabular-nums text-[#524d47] w-9 text-right shrink-0">
                   {Math.round(padValue * 100)}%
@@ -661,7 +666,7 @@ export const CropModal: React.FC<CropModalProps> = ({
           </div>
 
           {/* Zoom slider + tools */}
-          <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <button
                 type="button"
@@ -683,7 +688,7 @@ export const CropModal: React.FC<CropModalProps> = ({
                   const c = computeCropWindow(photo.width, photo.height, { ...draft, zoom: z }, safeAspect);
                   setDraft({ ...draft, zoom: c.zoom, cx: c.cx, cy: c.cy, source: 'manual' });
                 }}
-                className="flex-1 h-2 min-w-0"
+                className="flex-1 h-8 sm:h-5 min-w-0 appearance-none bg-transparent cursor-pointer touch-none [&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-stone-200 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-6 [&::-webkit-slider-thumb]:w-6 sm:[&::-webkit-slider-thumb]:h-4 sm:[&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:-mt-[9px] sm:[&::-webkit-slider-thumb]:-mt-[5px] [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-[#18181b] [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:shadow-sm [&::-moz-range-track]:h-1.5 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-stone-200 [&::-moz-range-thumb]:h-6 [&::-moz-range-thumb]:w-6 sm:[&::-moz-range-thumb]:h-4 sm:[&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-[#18181b] [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:shadow-sm"
               />
               <button
                 type="button"
@@ -698,12 +703,12 @@ export const CropModal: React.FC<CropModalProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center flex-wrap gap-2">
+            <div className="flex items-center flex-wrap gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={handleAutoFrame}
                 disabled={isAutoFraming}
-                className="min-h-10 sm:min-h-9 px-3 rounded-lg border border-[#e4e0d6] bg-white text-xs font-medium text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1.5 disabled:opacity-60"
+                className="min-h-10 sm:min-h-9 px-2.5 sm:px-3 rounded-lg border border-[#e4e0d6] bg-white text-xs font-medium text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1.5 disabled:opacity-60"
               >
                 <ScanFace className="w-3.5 h-3.5 text-emerald-700" />
                 {isAutoFraming ? 'Detecting…' : 'Auto-frame'}
@@ -711,7 +716,7 @@ export const CropModal: React.FC<CropModalProps> = ({
               <button
                 type="button"
                 onClick={handleRotate}
-                className="min-h-10 sm:min-h-9 px-3 rounded-lg border border-[#e4e0d6] bg-white text-xs font-medium text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1.5"
+                className="min-h-10 sm:min-h-9 px-2.5 sm:px-3 rounded-lg border border-[#e4e0d6] bg-white text-xs font-medium text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1.5"
               >
                 <RotateCw className="w-3.5 h-3.5" />
                 Rotate
@@ -719,7 +724,7 @@ export const CropModal: React.FC<CropModalProps> = ({
               <button
                 type="button"
                 onClick={handleResetCenter}
-                className="min-h-10 sm:min-h-9 px-3 rounded-lg border border-[#e4e0d6] bg-white text-xs font-medium text-[#524d47] hover:text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1.5"
+                className="min-h-10 sm:min-h-9 px-2.5 sm:px-3 rounded-lg border border-[#e4e0d6] bg-white text-xs font-medium text-[#524d47] hover:text-[#18181b] hover:bg-stone-50 inline-flex items-center gap-1.5"
               >
                 <Undo2 className="w-3.5 h-3.5" />
                 Center
@@ -728,7 +733,7 @@ export const CropModal: React.FC<CropModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setDraft({ ...photo.crop })}
-                  className="min-h-10 sm:min-h-9 px-3 rounded-lg border border-[#e4e0d6] bg-stone-50 text-xs font-medium text-[#524d47] hover:text-[#18181b] hover:bg-stone-100 inline-flex items-center gap-1.5"
+                  className="min-h-10 sm:min-h-9 px-2.5 sm:px-3 rounded-lg border border-[#e4e0d6] bg-stone-50 text-xs font-medium text-[#524d47] hover:text-[#18181b] hover:bg-stone-100 inline-flex items-center gap-1.5"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   Revert
@@ -738,14 +743,14 @@ export const CropModal: React.FC<CropModalProps> = ({
           </div>
 
           {/* Save / Cancel row */}
-          <div className="flex items-center justify-between gap-3 pt-1">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 pt-1">
             {rotatedFaces.length > 0 ? (
               <button
                 type="button"
                 role="switch"
                 aria-checked={showFaces}
                 onClick={() => setShowFaces((v) => !v)}
-                className="inline-flex items-center gap-2 text-xs text-[#524d47] hover:text-[#18181b]"
+                className="min-h-9 sm:min-h-0 inline-flex items-center gap-2 text-xs text-[#524d47] hover:text-[#18181b] self-start sm:self-auto"
               >
                 <span
                   className={`relative w-8 h-5 rounded-full transition-colors shrink-0 ${
@@ -761,23 +766,23 @@ export const CropModal: React.FC<CropModalProps> = ({
                 Face guide
               </button>
             ) : (
-              <span className="text-xs text-[#666058]">
+              <span className="hidden sm:inline text-xs text-[#666058]">
                 Tip: Rotate if portrait is sideways
               </span>
             )}
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={handleClose}
-                className="min-h-11 sm:min-h-10 px-4 rounded-xl border border-[#e4e0d6] bg-white text-sm font-medium text-[#524d47] hover:text-[#18181b] hover:bg-stone-50"
+                className="flex-1 sm:flex-none min-h-11 sm:min-h-10 px-4 rounded-xl border border-[#e4e0d6] bg-white text-sm font-medium text-[#524d47] hover:text-[#18181b] hover:bg-stone-50"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleSave}
-                className="min-h-11 sm:min-h-10 px-5 rounded-xl bg-[#18181b] text-white text-sm font-semibold hover:bg-zinc-800 active:scale-[0.98] transition-all"
+                className="flex-[1.35] sm:flex-none min-h-11 sm:min-h-10 px-5 rounded-xl bg-[#18181b] text-white text-sm font-semibold hover:bg-zinc-800 active:scale-[0.98] transition-all"
               >
                 Save Crop
               </button>
